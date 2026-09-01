@@ -42,3 +42,7 @@ next-env.d.ts
 
 # local tools / scratch
 files.zip
+
+# Supabase CLI (état local, non versionné)
+supabase/.temp/
+supabase/supabase/
