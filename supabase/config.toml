@@ -1,0 +1,131 @@
+# Configuration Supabase versionnée.
+#
+# PORTÉE — ce fichier fait autorité pour la stack locale (`supabase start`,
+# `supabase db reset`). Le projet de production est hosted : sa configuration
+# Auth vit dans le dashboard. `supabase db push` ignore les sections [auth].
+#
+# `supabase config push` pousse ce fichier VERS le dashboard et écrase ce qui
+# s'y trouve : ne PAS le lancer tant que les réglages faits à la main
+# (providers OAuth Google/Facebook, templates email, redirect URLs) n'ont pas
+# été retranscrits ici — ils seraient effacés.
+#
+# Sa valeur immédiate est donc documentaire : rendre auditable en PR ce que la
+# configuration Auth doit être. Sans lui, un changement d'expiration d'OTP ou
+# de rate limit est invisible dans l'historique du repo.
+
+project_id = "mytransitaire"
+
+[db]
+port = 54322
+shadow_port = 54320
+# Aligné sur le hosted (`show server_version;` -> 17.6).
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+# Les sous-domaines tenant sont réécrits par le proxy : les callbacks OAuth et
+# les liens email reviennent sur l'hôte du tenant (cf. buildTenantAuthCallbackUrl).
+additional_redirect_urls = ["http://localhost:3000/**"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = false
+enable_manual_linking = false
+# Aligné sur `passwordRule` (lib/validations/client-auth.ts).
+minimum_password_length = 8
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+# Le lien d'activation conditionne le passage de `pending_activation` à
+# `active` côté clients : la confirmation est obligatoire.
+enable_confirmations = true
+secure_password_change = false
+max_frequency = "1m"
+otp_length = 6
+otp_expiry = 3600
+
+# --- Téléphone : inscription et récupération de mot de passe ----------------
+#
+# Le login client se fait par MOT DE PASSE (email ou numéro). Le SMS ne sert
+# qu'à deux choses : confirmer un numéro à l'inscription, et réinitialiser un
+# mot de passe oublié.
+#
+# ATTENTION : l'expiration de l'OTP SMS n'est pas exposée par config.toml —
+# elle se règle uniquement dans le dashboard (Authentication > Providers >
+# Phone). Le SMS annonce « Valable 5 minutes » (cf. buildMessage dans
+# app/api/auth/send-sms/route.ts) : le dashboard doit donc être sur 300 s,
+# sinon le message ment.
+
+[auth.sms]
+# L'inscription par téléphone est un parcours de premier plan côté client.
+enable_signup = true
+# Le numéro doit être confirmé par code avant que le compte serve : c'est ce
+# qui fait passer clients.status de pending_activation à active.
+enable_confirmations = true
+# Gabarit natif, utilisé seulement si le hook ci-dessous est désactivé : en
+# service courant c'est la route /api/auth/send-sms qui compose le message
+# (avec le nom du transitaire). Orange plafonne à 160 caractères.
+template = "Votre code de connexion est {{ .Code }}. Valable 5 minutes. Ne le partagez pas."
+# Délai minimum entre deux SMS pour un même numéro, aligné sur le compte à
+# rebours affiché côté formulaire (RESEND_COOLDOWN_SECONDS = 60).
+max_frequency = "60s"
+
+# Aucun provider SMS natif : l'envoi passe par l'API Orange SMS A2P via le
+# hook HTTP ci-dessous.
+[auth.sms.twilio]
+enabled = false
+
+# Send SMS Hook — Supabase génère, expire et vérifie l'OTP ; cette route ne
+# fait que l'acheminer vers Orange, elle ne stocke jamais le code.
+# En local, `host.docker.internal` permet au conteneur Auth de joindre le
+# `next dev` de la machine hôte. En hosted, l'URI est l'URL publique de
+# l'application (dashboard > Authentication > Hooks).
+[auth.hook.send_sms]
+enabled = true
+uri = "http://host.docker.internal:3000/api/auth/send-sms"
+# Format `v1,whsec_<base64>` — jamais en clair dans le repo.
+secrets = "env(AUTH_SMS_HOOK_SECRET)"
+
+# Send Email Hook — même principe, achemine vers le SMTP.
+[auth.hook.send_email]
+enabled = true
+uri = "http://host.docker.internal:3000/api/auth/send-email"
+secrets = "env(AUTH_EMAIL_HOOK_SECRET)"
+
+[auth.rate_limit]
+# Chaque SMS est facturé par Orange : le plafond horaire est un garde-fou
+# budgétaire autant qu'un anti-abus.
+sms_sent = 30
+email_sent = 30
+# Tentatives de connexion / inscription par IP sur 5 minutes.
+sign_in_sign_ups = 30
+# Vérifications d'OTP par IP sur 5 minutes : borne le brute-force sur le code
+# à 6 chiffres de l'inscription et de la réinitialisation par SMS.
+token_verifications = 30
+token_refresh = 150
+anonymous_users = 30
+
+[studio]
+enabled = true
+port = 54323
+
+[inbucket]
+enabled = true
+port = 54324
