@@ -103,16 +103,23 @@ export function ClientLoginForm({
             <AlertDescription>{state.error}</AlertDescription>
           </Alert>
         ) : null}
+
+        {/* `autoComplete="username"` et non `email` : le champ accepte les
+            deux formes, et c'est la valeur attendue par les gestionnaires de
+            mots de passe pour un identifiant mixte. */}
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="identifier">Email ou téléphone</Label>
           <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
+            id="identifier"
+            name="identifier"
+            type="text"
+            autoComplete="username"
+            placeholder="vous@exemple.mg ou 034 00 000 00"
+            className="h-11"
             required
           />
         </div>
+
         <div className="space-y-2">
           <Label htmlFor="password">Mot de passe</Label>
           <Input
@@ -120,9 +127,11 @@ export function ClientLoginForm({
             name="password"
             type="password"
             autoComplete="current-password"
+            className="h-11"
             required
           />
         </div>
+
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Checkbox id="remember" name="remember" />
@@ -137,14 +146,20 @@ export function ClientLoginForm({
             Mot de passe oublié ?
           </Link>
         </div>
+
         <Button
           type="submit"
           disabled={pending || oauthPending}
-          className="w-full"
+          className="h-11 w-full"
         >
           {pending ? "Connexion…" : "Se connecter"}
         </Button>
       </form>
+
+      <p className="text-xs text-muted-foreground">
+        Pour vous connecter avec votre numéro, celui-ci doit avoir été vérifié
+        par SMS (à l&apos;inscription, ou depuis vos réglages).
+      </p>
 
       <p className="text-center text-sm text-muted-foreground">
         Pas encore de compte ?{" "}

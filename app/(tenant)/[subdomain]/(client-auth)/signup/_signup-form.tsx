@@ -26,7 +26,7 @@ export function ClientSignupForm({
 
   if (state?.ok) {
     return (
-      <div className="rounded-lg border bg-card p-6 shadow-sm space-y-4">
+      <div className="space-y-4">
         <Alert>
           <AlertDescription>
             Si cette adresse n&apos;est pas déjà inscrite, vous recevrez un
@@ -48,7 +48,7 @@ export function ClientSignupForm({
   return (
     <form
       action={action}
-      className="rounded-lg border bg-card p-6 shadow-sm space-y-4"
+      className="space-y-4"
     >
       <input type="hidden" name="subdomain" value={subdomain} />
 
