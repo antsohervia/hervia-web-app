@@ -9,6 +9,11 @@ import {
   ChangePasswordSchema,
   type ChangePasswordState,
 } from "@/lib/validations/password";
+import {
+  startPhoneAttachment,
+  confirmPhoneAttachment,
+  type PhoneVerificationState,
+} from "@/lib/auth/phone-verification";
 
 export async function changePasswordAction(
   _prev: ChangePasswordState | undefined,
@@ -55,4 +60,39 @@ export async function changePasswordAction(
 
   revalidatePath("/reglages");
   return { ok: true };
+}
+
+/**
+ * Rattachement d'un numéro vérifié au compte client (étape 1 : envoi du code).
+ * Seul `auth.users.phone` autorise le login par SMS ; `clients.phone` reste la
+ * donnée métier utilisée pour les notifications.
+ */
+export async function requestPhoneVerificationAction(
+  _prev: PhoneVerificationState | undefined,
+  formData: FormData,
+): Promise<PhoneVerificationState> {
+  const subdomain = String(formData.get("subdomain") ?? "");
+  if (!subdomain) return { error: "Sous-domaine manquant" };
+
+  await requireClientSession(subdomain);
+
+  return startPhoneAttachment(String(formData.get("phone") ?? ""), subdomain);
+}
+
+/** Étape 2 : confirmation du code reçu par SMS. */
+export async function confirmPhoneVerificationAction(
+  _prev: PhoneVerificationState | undefined,
+  formData: FormData,
+): Promise<PhoneVerificationState> {
+  const subdomain = String(formData.get("subdomain") ?? "");
+  if (!subdomain) return { error: "Sous-domaine manquant" };
+
+  await requireClientSession(subdomain);
+
+  const result = await confirmPhoneAttachment(
+    String(formData.get("phone") ?? ""),
+    String(formData.get("code") ?? ""),
+  );
+  if (result.ok) revalidatePath("/reglages");
+  return result;
 }
