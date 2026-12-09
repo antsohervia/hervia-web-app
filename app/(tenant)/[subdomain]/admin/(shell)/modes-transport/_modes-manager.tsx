@@ -148,7 +148,6 @@ export function TransportModesManager({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="font-medium">{m.label}</span>
-                <code className="text-xs text-muted-foreground break-all">{m.code}</code>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {m.usage_count > 1

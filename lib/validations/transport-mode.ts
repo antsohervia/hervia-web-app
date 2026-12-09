@@ -6,16 +6,9 @@ const labelField = z
   .min(1, "Libellé requis")
   .max(60, "60 caractères maximum");
 
-const codeField = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .min(2, "Au moins 2 caractères")
-  .max(40, "40 caractères maximum")
-  .regex(/^[a-z0-9_-]+$/, "Lettres minuscules, chiffres, tirets, underscores");
-
+// Le code technique (unique par tenant) n'est plus saisi : il est généré
+// depuis le libellé à la création puis figé (cf. createTransportMode).
 export const CreateTransportModeSchema = z.object({
-  code: codeField,
   label: labelField,
 });
 export type CreateTransportModeInput = z.infer<typeof CreateTransportModeSchema>;

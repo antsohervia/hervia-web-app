@@ -42,20 +42,19 @@ export async function createTransportModeAction(
   }
 
   let createdId: string | undefined;
+  let createdCode: string | undefined;
   try {
     const result = await createTransportMode(session.tenant.id, parsed.data);
     createdId = result.id;
+    createdCode = result.code;
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Échec de la création";
-    if (msg.includes("duplicate") || msg.includes("23505")) {
-      return { errors: { code: ["Ce code est déjà utilisé"] } };
-    }
     return { errors: { _form: [msg] } };
   }
 
   const admin = createSupabaseAdmin();
   await logTenantAudit(admin, session, "tenant.transport_mode.create", {
-    code: parsed.data.code,
+    code: createdCode,
     label: parsed.data.label,
   });
 
@@ -99,21 +98,17 @@ export async function updateTransportModeAction(
 
   try {
     await updateTransportMode(session.tenant.id, parsed.data.id, {
-      code: parsed.data.code,
       label: parsed.data.label,
     });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Échec de la mise à jour";
-    if (msg.includes("duplicate") || msg.includes("23505")) {
-      return { errors: { code: ["Ce code est déjà utilisé"] } };
-    }
     return { errors: { _form: [msg] } };
   }
 
   const admin = createSupabaseAdmin();
   await logTenantAudit(admin, session, "tenant.transport_mode.update", {
     id: parsed.data.id,
-    code: parsed.data.code,
+    label: parsed.data.label,
   });
 
   const cookieStore2 = await cookies();

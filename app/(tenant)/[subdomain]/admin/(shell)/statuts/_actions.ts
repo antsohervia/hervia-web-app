@@ -12,6 +12,7 @@ import {
   UpdateStatusSchema,
   type StatusFormState,
 } from "@/lib/validations/parcel-status";
+import { codeFromLabel, uniqueCode } from "@/lib/utils";
 import { cookies } from "next/headers";
 import { autoTranslateLabel } from "@/lib/i18n/auto-translate";
 import { updateStatusLabelTranslations } from "@/lib/parcels/repo";
@@ -35,21 +36,6 @@ export async function createStatusAction(
 
   const admin = createSupabaseAdmin();
 
-  if (parsed.data.type === "initial") {
-    const { count } = await admin
-      .from("parcel_statuses")
-      .select("id", { count: "exact", head: true })
-      .eq("tenant_id", session.tenant.id)
-      .eq("type", "initial");
-    if ((count ?? 0) > 0) {
-      return {
-        errors: {
-          type: ["Un statut initial existe déjà. Modifiez-le ou changez de type."],
-        },
-      };
-    }
-  }
-
   const { data: maxRow } = await admin
     .from("parcel_statuses")
     .select("position")
@@ -59,9 +45,18 @@ export async function createStatusAction(
     .maybeSingle();
   const nextPosition = ((maxRow?.position as number | undefined) ?? 0) + 10;
 
-  const { error } = await admin.from("parcel_statuses").insert({
+  // Code technique interne généré depuis le libellé, suffixé si déjà pris.
+  const baseCode = codeFromLabel(parsed.data.label, "status");
+  const { data: taken } = await admin
+    .from("parcel_statuses")
+    .select("code")
+    .eq("tenant_id", session.tenant.id)
+    .like("code", `${baseCode}%`);
+  const code = uniqueCode(baseCode, (taken ?? []).map((r) => r.code as string));
+
+  const { data: created, error } = await admin.from("parcel_statuses").insert({
     tenant_id: session.tenant.id,
-    code: parsed.data.code,
+    code,
     label: parsed.data.label,
     color: parsed.data.color,
     icon: parsed.data.icon || null,
@@ -69,26 +64,14 @@ export async function createStatusAction(
     type: parsed.data.type,
     position: nextPosition,
     kind: "custom",
-  });
-  if (error) {
-    if (error.code === "23505") {
-      return { errors: { code: ["Ce code est déjà utilisé"] } };
-    }
-    return { errors: { _form: [error.message] } };
-  }
+  }).select("id").single();
+  if (error) return { errors: { _form: [error.message] } };
 
   await logTenantAudit(admin, session, "tenant.status.create", {
-    code: parsed.data.code,
+    code,
     label: parsed.data.label,
     type: parsed.data.type,
   });
-
-  const { data: created } = await admin
-    .from("parcel_statuses")
-    .select("id")
-    .eq("tenant_id", session.tenant.id)
-    .eq("code", parsed.data.code)
-    .maybeSingle();
 
   const cookieStore = await cookies();
   const rawLocale = cookieStore.get("NEXT_LOCALE")?.value;
@@ -135,24 +118,9 @@ export async function updateStatusAction(
   if (!target) return { errors: { _form: ["Statut introuvable"] } };
 
   // Statut système : on autorise le rename du label/couleur/icône mais on
-  // verrouille code et type pour préserver le contrat système.
+  // verrouille le type pour préserver le contrat système. Le code technique
+  // n'est jamais modifié après création.
   const isSystem = (target.system_code as string | null) != null;
-
-  if (parsed.data.type === "initial") {
-    const { data: existingInitial } = await admin
-      .from("parcel_statuses")
-      .select("id")
-      .eq("tenant_id", session.tenant.id)
-      .eq("type", "initial")
-      .neq("id", parsed.data.id);
-    if ((existingInitial ?? []).length > 0) {
-      return {
-        errors: {
-          type: ["Un autre statut initial existe déjà"],
-        },
-      };
-    }
-  }
 
   const update: Record<string, unknown> = {
     label: parsed.data.label,
@@ -161,7 +129,6 @@ export async function updateStatusAction(
     description: parsed.data.description || null,
   };
   if (!isSystem) {
-    update.code = parsed.data.code;
     update.type = parsed.data.type;
   }
 
@@ -171,16 +138,11 @@ export async function updateStatusAction(
     .eq("tenant_id", session.tenant.id)
     .eq("id", parsed.data.id);
 
-  if (error) {
-    if (error.code === "23505") {
-      return { errors: { code: ["Ce code est déjà utilisé"] } };
-    }
-    return { errors: { _form: [error.message] } };
-  }
+  if (error) return { errors: { _form: [error.message] } };
 
   await logTenantAudit(admin, session, "tenant.status.update", {
     id: parsed.data.id,
-    code: parsed.data.code,
+    label: parsed.data.label,
   });
 
   const cookieStore2 = await cookies();
@@ -261,10 +223,22 @@ export async function reorderStatusesAction(formData: FormData): Promise<void> {
   const session = await requireTenantAdmin(subdomain);
   assertNotImpersonatingTenant(session);
 
-  const ids = orderRaw.split(",").filter(Boolean);
+  const admin = createSupabaseAdmin();
+
+  // « En attente de réponse » reste toujours en tête (position figée à 0 par
+  // trigger) : on l'exclut de l'ordre soumis.
+  const { data: pinned } = await admin
+    .from("parcel_statuses")
+    .select("id")
+    .eq("tenant_id", session.tenant.id)
+    .eq("system_code", "pending_client_response")
+    .maybeSingle();
+  const ids = orderRaw
+    .split(",")
+    .filter(Boolean)
+    .filter((id) => id !== pinned?.id);
   if (ids.length === 0) return;
 
-  const admin = createSupabaseAdmin();
   for (let i = 0; i < ids.length; i++) {
     await admin
       .from("parcel_statuses")

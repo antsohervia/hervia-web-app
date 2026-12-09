@@ -1,14 +1,9 @@
 import * as z from "zod";
 
-export const PARCEL_STATUS_TYPES = [
-  "initial",
-  "intermediate",
-  "final",
-] as const;
+export const PARCEL_STATUS_TYPES = ["intermediate", "final"] as const;
 export type ParcelStatusType = (typeof PARCEL_STATUS_TYPES)[number];
 
 export const PARCEL_STATUS_TYPE_LABELS: Record<ParcelStatusType, string> = {
-  initial: "Initial",
   intermediate: "Intermédiaire",
   final: "Final",
 };
@@ -36,16 +31,7 @@ const labelField = z
   .min(1, "Libellé requis")
   .max(60, "60 caractères maximum");
 
-const codeField = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .min(2, "Au moins 2 caractères")
-  .max(40, "40 caractères maximum")
-  .regex(/^[a-z0-9_]+$/, "Lettres minuscules, chiffres et underscores");
-
 export const CreateStatusSchema = z.object({
-  code: codeField,
   label: labelField,
   color: z.string().trim().regex(HEX_COLOR_RX, "Format #RRGGBB attendu"),
   icon: z.string().trim().optional().or(z.literal("")),

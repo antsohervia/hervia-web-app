@@ -4,7 +4,7 @@ import { isProduction, env } from "@/lib/env";
 export type StatusInfo = {
   label: string;
   color: string;
-  type: "initial" | "intermediate" | "final";
+  type: "intermediate" | "final";
   position: number;
 };
 

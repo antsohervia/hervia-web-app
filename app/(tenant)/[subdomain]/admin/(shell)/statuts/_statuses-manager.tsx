@@ -34,6 +34,10 @@ import {
 
 const MIN_STATUSES = 2;
 
+/** « En attente de réponse » est toujours en tête et ne se déplace pas. */
+const isPinned = (s: ParcelStatus | undefined) =>
+  s?.system_code === "pending_client_response";
+
 export function StatusesManager({
   subdomain,
   initialStatuses,
@@ -57,6 +61,7 @@ export function StatusesManager({
     const next = [...statuses];
     const j = index + dir;
     if (j < 0 || j >= next.length) return;
+    if (isPinned(next[index]) || isPinned(next[j])) return;
     [next[index], next[j]] = [next[j], next[index]];
     setStatuses(next);
     persistOrder(next);
@@ -134,7 +139,9 @@ export function StatusesManager({
               <button
                 type="button"
                 onClick={() => move(i, -1)}
-                disabled={i === 0 || pending}
+                disabled={
+                  i === 0 || isPinned(s) || isPinned(statuses[i - 1]) || pending
+                }
                 className="size-8 sm:size-6 inline-flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30 text-sm"
                 aria-label={t("moveUp")}
               >
@@ -147,7 +154,12 @@ export function StatusesManager({
               <button
                 type="button"
                 onClick={() => move(i, 1)}
-                disabled={i === statuses.length - 1 || pending}
+                disabled={
+                  i === statuses.length - 1 ||
+                  isPinned(s) ||
+                  isPinned(statuses[i + 1]) ||
+                  pending
+                }
                 className="size-8 sm:size-6 inline-flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-30 text-sm"
                 aria-label={t("moveDown")}
               >
@@ -167,7 +179,6 @@ export function StatusesManager({
                 <span className="text-[10px] uppercase tracking-wide text-muted-foreground rounded bg-muted px-1.5 py-0.5">
                   {PARCEL_STATUS_TYPE_LABELS[s.type]}
                 </span>
-                <code className="text-xs text-muted-foreground break-all">{s.code}</code>
                 {s.system_code ? (
                   <span
                     className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground rounded bg-muted px-1.5 py-0.5"

@@ -1,18 +1,7 @@
 import "server-only";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
-import type { SupabaseClient } from "@supabase/supabase-js";
-
-async function getFinalStatusIds(
-  admin: SupabaseClient,
-  tenantId: string,
-): Promise<string[]> {
-  const { data } = await admin
-    .from("parcel_statuses")
-    .select("id")
-    .eq("tenant_id", tenantId)
-    .eq("type", "final");
-  return (data ?? []).map((r) => r.id as string);
-}
+import { codeFromLabel, uniqueCode } from "@/lib/utils";
+import { getFinalStatusIds } from "@/lib/parcels/repo";
 
 export type TransportMode = {
   id: string;
@@ -40,7 +29,7 @@ export async function listTransportModes(
 
   const usage = new Map<string, number>();
   if (modes.length > 0) {
-    const finalIds = await getFinalStatusIds(admin, tenantId);
+    const finalIds = await getFinalStatusIds(tenantId);
     let q = admin
       .from("parcels")
       .select("transport_mode_id")
@@ -83,9 +72,19 @@ export async function getTransportMode(
 
 export async function createTransportMode(
   tenantId: string,
-  input: { code: string; label: string },
-): Promise<{ id: string }> {
+  input: { label: string },
+): Promise<{ id: string; code: string }> {
   const admin = createSupabaseAdmin();
+
+  // Code technique interne généré depuis le libellé, suffixé si déjà pris.
+  const baseCode = codeFromLabel(input.label, "mode");
+  const { data: taken } = await admin
+    .from("transport_modes")
+    .select("code")
+    .eq("tenant_id", tenantId)
+    .like("code", `${baseCode}%`);
+  const code = uniqueCode(baseCode, (taken ?? []).map((r) => r.code as string));
+
   const { data: maxRow } = await admin
     .from("transport_modes")
     .select("position")
@@ -99,25 +98,25 @@ export async function createTransportMode(
     .from("transport_modes")
     .insert({
       tenant_id: tenantId,
-      code: input.code,
+      code,
       label: input.label,
       position: nextPosition,
     })
     .select("id")
     .single();
   if (error) throw new Error(error.message);
-  return { id: data.id as string };
+  return { id: data.id as string, code };
 }
 
 export async function updateTransportMode(
   tenantId: string,
   id: string,
-  input: { code: string; label: string },
+  input: { label: string },
 ): Promise<void> {
   const admin = createSupabaseAdmin();
   const { error } = await admin
     .from("transport_modes")
-    .update({ code: input.code, label: input.label })
+    .update({ label: input.label })
     .eq("tenant_id", tenantId)
     .eq("id", id);
   if (error) throw new Error(error.message);
@@ -128,7 +127,7 @@ export async function deleteTransportMode(
   id: string,
 ): Promise<void> {
   const admin = createSupabaseAdmin();
-  const finalIds = await getFinalStatusIds(admin, tenantId);
+  const finalIds = await getFinalStatusIds(tenantId);
   let activeQuery = admin
     .from("parcels")
     .select("id", { count: "exact", head: true })
