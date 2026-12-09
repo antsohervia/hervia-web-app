@@ -1,5 +1,6 @@
 /**
- * Référentiels pays (ISO 3166-1 alpha-2) et devises (ISO 4217).
+ * Référentiels pays (ISO 3166-1 alpha-2) et devises (ISO 4217, restreintes
+ * à SUPPORTED_CURRENCIES).
  *
  * Source : données CLDR/ICU embarquées dans le runtime (Intl). Aucune API
  * tierce, aucune clé : la liste suit la version d'ICU de Node. Exposé côté
@@ -32,8 +33,11 @@ const NON_COUNTRY_REGIONS = new Set([
   "XA", "XB", "YD", "YU", "ZR", "ZZ",
 ]);
 
-/** Unités de compte non monétaires (DTS, SUCRE). */
-const NON_CURRENCY_CODES = new Set(["XDR", "XSU"]);
+/**
+ * Devises proposées aux tenants : Ariary, Euro, Dollar US, Yuan.
+ * Ordre conservé dans les listes déroulantes.
+ */
+export const SUPPORTED_CURRENCIES = ["MGA", "EUR", "USD", "CNY"] as const;
 
 let countryCodes: string[] | null = null;
 
@@ -51,10 +55,8 @@ function allCountryCodes(): string[] {
   return codes;
 }
 
-function allCurrencyCodes(): string[] {
-  return Intl.supportedValuesOf("currency").filter(
-    (c) => !NON_CURRENCY_CODES.has(c),
-  );
+function allCurrencyCodes(): readonly string[] {
+  return SUPPORTED_CURRENCIES;
 }
 
 const countryCache = new Map<ReferenceLocale, CountryOption[]>();
