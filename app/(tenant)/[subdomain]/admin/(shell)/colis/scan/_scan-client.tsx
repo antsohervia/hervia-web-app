@@ -26,7 +26,7 @@ type ScanEntry = {
   ok?: boolean;
   clientName?: string | null;
   created?: boolean;
-  errorType?: "already_at_status" | "is_final" | "error";
+  errorType?: "already_at_status" | "is_final" | "is_archived" | "error";
   errorMessage?: string;
 };
 
@@ -238,7 +238,9 @@ export function ScanClient({ subdomain, statuses, transportModes }: Props) {
                         ? t("alreadyAtStatus")
                         : e.errorType === "is_final"
                           ? t("isFinal")
-                          : (e.errorMessage ?? t("genericError"))}
+                          : e.errorType === "is_archived"
+                            ? t("isArchived")
+                            : (e.errorMessage ?? t("genericError"))}
                 </span>
               </li>
             ))}

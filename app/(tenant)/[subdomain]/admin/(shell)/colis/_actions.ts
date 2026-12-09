@@ -11,9 +11,11 @@ import { logTenantAudit } from "@/lib/parcels/audit";
 import {
   ChangeStatusSchema,
   CreateParcelSchema,
+  ArchiveParcelSchema,
   UpdateParcelSchema,
   type ChangeStatusState,
   type CreateParcelState,
+  type ArchiveParcelState,
   type ScanResult,
   type UpdateParcelState,
 } from "@/lib/validations/parcel";
@@ -127,11 +129,14 @@ export async function updateParcelAction(
 
   const { data: existing } = await admin
     .from("parcels")
-    .select("id")
+    .select("id, archived_at")
     .eq("tenant_id", session.tenant.id)
     .eq("id", data.parcelId)
     .maybeSingle();
   if (!existing) return { errors: { _form: ["Colis introuvable"] } };
+  if (existing.archived_at) {
+    return { errors: { _form: ["Colis archivé : lecture seule"] } };
+  }
 
   if (data.transportModeId) {
     const { data: mode } = await admin
@@ -193,11 +198,18 @@ export async function changeParcelStatusAction(
 
   const { data: parcel } = await admin
     .from("parcels")
-    .select("id, status_id, parcel_statuses(type)")
+    .select("id, status_id, archived_at, parcel_statuses(type)")
     .eq("tenant_id", session.tenant.id)
     .eq("id", data.parcelId)
     .maybeSingle();
   if (!parcel) return { errors: { _form: ["Colis introuvable"] } };
+  if (parcel.archived_at) {
+    return {
+      errors: {
+        _form: ["Colis archivé : plus aucun traitement possible."],
+      },
+    };
+  }
 
   const ps = parcel.parcel_statuses;
   const currentStatus = (Array.isArray(ps) ? ps[0] : ps) as
@@ -265,6 +277,61 @@ export async function changeParcelStatusAction(
   return { ok: true };
 }
 
+/**
+ * Archivage définitif d'un colis. Règle métier : seul un colis en statut
+ * `final` (ex. Livré, Annulé) peut être archivé. Le colis devient alors non
+ * traitable et est détaché de son statut et de son mode de transport (qui
+ * peuvent ensuite être supprimés) ; l'historique reste consultable grâce aux
+ * instantanés de libellés. Tout est fait atomiquement par `archive_parcel`.
+ */
+export async function archiveParcelAction(
+  _prev: ArchiveParcelState | undefined,
+  formData: FormData,
+): Promise<ArchiveParcelState> {
+  const subdomain = String(formData.get("subdomain") ?? "");
+  const session = await requireTenantSession(subdomain);
+  assertNotImpersonatingTenant(session);
+
+  if (session.role !== "entreprise_admin") {
+    return {
+      errors: { _form: ["Seul un administrateur peut archiver un colis"] },
+    };
+  }
+
+  const parsed = ArchiveParcelSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { errors: { _form: ["Colis invalide"] } };
+  const { parcelId } = parsed.data;
+
+  const admin = createSupabaseAdmin();
+
+  const { data: parcel } = await admin
+    .from("parcels")
+    .select("reference")
+    .eq("tenant_id", session.tenant.id)
+    .eq("id", parcelId)
+    .maybeSingle();
+  if (!parcel) return { errors: { _form: ["Colis introuvable"] } };
+
+  const { error } = await admin.rpc("archive_parcel", {
+    p_tenant_id: session.tenant.id,
+    p_parcel_id: parcelId,
+    p_actor_id: session.userId === "impersonation" ? null : session.userId,
+  });
+  if (error) {
+    // check_violation : statut non final ou colis déjà archivé (message SQL).
+    return { errors: { _form: [error.message] } };
+  }
+
+  await logTenantAudit(admin, session, "tenant.parcel.archive", {
+    parcel_id: parcelId,
+    reference: parcel.reference,
+  });
+
+  revalidatePath(`/${subdomain}/admin/colis`);
+  revalidatePath(`/${subdomain}/admin/colis/${parcelId}`);
+  return { ok: true };
+}
+
 export async function scanStatusAction(
   reference: string,
   statusId: string,
@@ -280,7 +347,9 @@ export async function scanStatusAction(
     const [{ data: parcel }, { data: nextStatus }] = await Promise.all([
       admin
         .from("parcels")
-        .select("id, reference, status_id, parcel_statuses(type), clients(full_name)")
+        .select(
+          "id, reference, status_id, archived_at, parcel_statuses(type), clients(full_name)",
+        )
         .eq("tenant_id", session.tenant.id)
         .eq("reference", reference)
         .maybeSingle(),
@@ -337,6 +406,9 @@ export async function scanStatusAction(
     }
 
     // Colis trouvé → changement de statut
+    if (parcel.archived_at) {
+      return { ok: false, reference, errorType: "is_archived" };
+    }
     if (parcel.status_id === statusId) {
       return { ok: false, reference, errorType: "already_at_status" };
     }

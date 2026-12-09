@@ -41,8 +41,10 @@ export default async function ClientParcelDetailPage({ params }: Props) {
   ]);
 
   const currentStatus = statuses.find((s) => s.id === parcel.status_id) ?? null;
-  const isFinal = currentStatus?.type === "final";
-  const statusColor = currentStatus?.color ?? brand.primary;
+  // Un colis archivé est détaché de son statut : on affiche l'instantané
+  // (parcel.status_*) et on le traite comme terminé.
+  const isFinal = parcel.status_type === "final" || parcel.archived_at != null;
+  const statusColor = parcel.status_color ?? brand.primary;
 
   const reachedStatusIds = new Set(
     events.map((e) => e.status_id).filter((x): x is string => !!x),
@@ -94,7 +96,7 @@ export default async function ClientParcelDetailPage({ params }: Props) {
                 </p>
               ) : null}
             </div>
-            {currentStatus ? (
+            {parcel.status_label ? (
               <span
                 className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-medium shrink-0"
                 style={{
@@ -107,7 +109,7 @@ export default async function ClientParcelDetailPage({ params }: Props) {
                   className="size-2 rounded-full"
                   style={{ background: statusColor }}
                 />
-                {currentStatus.label}
+                {parcel.status_label}
               </span>
             ) : null}
           </div>

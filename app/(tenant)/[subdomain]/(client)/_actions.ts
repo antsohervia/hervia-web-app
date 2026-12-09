@@ -97,6 +97,15 @@ export async function addParcelByTrackingAction(
     return { ok: true, parcelId: existing.id, outcome: "already_linked" };
   }
 
+  // Colis archivé : plus traitable, il ne peut plus être rattaché.
+  if (existing.archived_at) {
+    return {
+      errors: {
+        _form: ["Ce colis est clôturé. Contactez votre transitaire."],
+      },
+    };
+  }
+
   if (existing.client_id && existing.client_id !== session.clientId) {
     return {
       errors: {

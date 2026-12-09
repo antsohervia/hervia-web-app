@@ -1,11 +1,24 @@
 import "server-only";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import type { ParcelStatusType } from "@/lib/validations/parcel-status";
+import {
+  effectiveStatus,
+  effectiveTransportMode,
+  getFinalStatusIds,
+  localizedLabel,
+} from "@/lib/parcels/repo";
 
-function pickOne<T>(value: unknown): T | null {
-  if (value == null) return null;
-  if (Array.isArray(value)) return (value[0] as T) ?? null;
-  return value as T;
+/**
+ * Filtres « en cours » / « terminés » côté client. Un colis archivé n'a plus
+ * de statut (détaché) mais compte parmi les terminés.
+ */
+function finalOrFilter(finalIds: string[]): string {
+  return finalIds.length > 0
+    ? `archived_at.not.is.null,status_id.in.(${finalIds.join(",")})`
+    : "archived_at.not.is.null";
+}
+function notFinalIdsFilter(finalIds: string[]): string {
+  return `(${finalIds.join(",")})`;
 }
 
 export type ClientRecord = {
@@ -16,6 +29,8 @@ export type ClientRecord = {
   email: string | null;
   phone: string | null;
   status: "active" | "disabled" | "pending_activation";
+  /** false = email saisi à l'auto-inscription, jamais vérifié. */
+  email_verified: boolean;
   email_notifications_enabled: boolean;
   created_at: string;
 };
@@ -26,6 +41,7 @@ export type ClientListRow = {
   email: string | null;
   phone: string | null;
   status: "active" | "disabled" | "pending_activation";
+  email_verified: boolean;
   user_id: string | null;
   parcel_count: number;
   created_at: string;
@@ -55,7 +71,9 @@ export async function listClients(
 
   let query = admin
     .from("clients")
-    .select("id, full_name, email, phone, status, user_id, created_at", {
+    .select(
+      "id, full_name, email, phone, status, email_verified, user_id, created_at",
+      {
       count: "exact",
     })
     .eq("tenant_id", tenantId);
@@ -96,6 +114,8 @@ export async function listClients(
     email: (r.email as string | null) ?? null,
     phone: (r.phone as string | null) ?? null,
     status: r.status as ClientListRow["status"],
+    // Défaut `true` côté base : seule l'auto-inscription pose `false`.
+    email_verified: r.email_verified !== false,
     user_id: (r.user_id as string | null) ?? null,
     parcel_count: countsByClient[r.id as string] ?? 0,
     created_at: r.created_at as string,
@@ -133,7 +153,7 @@ export async function getClientByUserAndTenant(
   const { data } = await admin
     .from("clients")
     .select(
-      "id, tenant_id, user_id, full_name, email, phone, status, email_notifications_enabled, created_at",
+      "id, tenant_id, user_id, full_name, email, phone, status, email_verified, email_notifications_enabled, created_at",
     )
     .eq("tenant_id", tenantId)
     .eq("user_id", userId)
@@ -148,7 +168,7 @@ export async function getClientById(
   const { data } = await admin
     .from("clients")
     .select(
-      "id, tenant_id, user_id, full_name, email, phone, status, email_notifications_enabled, created_at",
+      "id, tenant_id, user_id, full_name, email, phone, status, email_verified, email_notifications_enabled, created_at",
     )
     .eq("id", clientId)
     .maybeSingle();
@@ -163,7 +183,7 @@ export async function getClientByEmailAndTenant(
   const { data } = await admin
     .from("clients")
     .select(
-      "id, tenant_id, user_id, full_name, email, phone, status, email_notifications_enabled, created_at",
+      "id, tenant_id, user_id, full_name, email, phone, status, email_verified, email_notifications_enabled, created_at",
     )
     .eq("tenant_id", tenantId)
     .ilike("email", email)
@@ -217,21 +237,30 @@ export async function listClientParcels(
     .select(
       `id, reference, description, status_id, destination_country,
        estimated_delivery_at, shipped_at, created_at, updated_at,
-       parcel_statuses!inner(label, label_translations, color, type),
+       archived_status, archived_transport_mode,
+       parcel_statuses(label, label_translations, color, type),
        transport_modes(label, label_translations)`,
       { count: "exact" },
     )
     .eq("tenant_id", tenantId)
     .eq("client_id", clientId);
 
+  const finalIds =
+    params.statusType === "active" || params.statusType === "final"
+      ? await getFinalStatusIds(tenantId)
+      : [];
+
   if (params.search) {
     const like = `%${params.search.replace(/[%_]/g, "")}%`;
     query = query.or(`reference.ilike.${like},description.ilike.${like}`);
   }
   if (params.statusType === "active") {
-    query = query.in("parcel_statuses.type", ["initial", "intermediate"]);
+    query = query.is("archived_at", null).not("status_id", "is", null);
+    if (finalIds.length > 0) {
+      query = query.not("status_id", "in", notFinalIdsFilter(finalIds));
+    }
   } else if (params.statusType === "final") {
-    query = query.eq("parcel_statuses.type", "final");
+    query = query.or(finalOrFilter(finalIds));
   }
   if (params.dateFrom) query = query.gte("created_at", params.dateFrom);
   if (params.dateTo) query = query.lte("created_at", params.dateTo);
@@ -245,19 +274,9 @@ export async function listClientParcels(
 
   const locale = params.locale;
   const rows: ClientParcelRow[] = (data ?? []).map((r) => {
-    const status = pickOne<{
-      label: string;
-      label_translations: Record<string, string>;
-      color: string;
-      type: ParcelStatusType;
-    }>(r.parcel_statuses);
-    const mode = pickOne<{ label: string; label_translations: Record<string, string> }>(r.transport_modes);
-    const statusLabel = status
-      ? (locale && status.label_translations?.[locale]) || status.label
-      : null;
-    const modeLabel = mode
-      ? (locale && mode.label_translations?.[locale]) || mode.label
-      : null;
+    const status = effectiveStatus(r);
+    const statusLabel = localizedLabel(status, locale);
+    const modeLabel = localizedLabel(effectiveTransportMode(r), locale);
     return {
       id: r.id as string,
       reference: r.reference as string,
@@ -290,25 +309,31 @@ export async function getClientParcelStats(
   tenantId: string,
 ): Promise<ClientParcelStats> {
   const admin = createSupabaseAdmin();
-  const baseSelect = "id, parcel_statuses!inner(type)";
+  const finalIds = await getFinalStatusIds(tenantId);
+  const activeBase = admin
+    .from("parcels")
+    .select("id", { count: "exact", head: true })
+    .eq("tenant_id", tenantId)
+    .eq("client_id", clientId)
+    .is("archived_at", null)
+    .not("status_id", "is", null);
+  const activeQuery =
+    finalIds.length > 0
+      ? activeBase.not("status_id", "in", notFinalIdsFilter(finalIds))
+      : activeBase;
   const [totalRes, activeRes, finalRes] = await Promise.all([
     admin
       .from("parcels")
       .select("id", { count: "exact", head: true })
       .eq("tenant_id", tenantId)
       .eq("client_id", clientId),
+    activeQuery,
     admin
       .from("parcels")
-      .select(baseSelect, { count: "exact", head: true })
+      .select("id", { count: "exact", head: true })
       .eq("tenant_id", tenantId)
       .eq("client_id", clientId)
-      .in("parcel_statuses.type", ["initial", "intermediate"]),
-    admin
-      .from("parcels")
-      .select(baseSelect, { count: "exact", head: true })
-      .eq("tenant_id", tenantId)
-      .eq("client_id", clientId)
-      .eq("parcel_statuses.type", "final"),
+      .or(finalOrFilter(finalIds)),
   ]);
   return {
     total: totalRes.count ?? 0,
@@ -322,6 +347,11 @@ export type ClientParcelDetail = {
   reference: string;
   description: string | null;
   status_id: string | null;
+  /** Statut courant, ou instantané d'archivage si le colis est archivé. */
+  status_label: string | null;
+  status_color: string | null;
+  status_type: ParcelStatusType | null;
+  archived_at: string | null;
   estimated_price: number | null;
   currency: string | null;
   origin_country: string | null;
@@ -346,6 +376,8 @@ export async function getClientParcelDetail(
       `id, reference, description, status_id, estimated_price, currency,
        origin_country, destination_country, shipped_at, estimated_delivery_at,
        created_at, updated_at,
+       archived_at, archived_status, archived_transport_mode,
+       parcel_statuses(label, label_translations, color, type),
        transport_modes(label, label_translations)`,
     )
     .eq("tenant_id", tenantId)
@@ -353,15 +385,17 @@ export async function getClientParcelDetail(
     .eq("id", parcelId)
     .maybeSingle();
   if (!data) return null;
-  const mode = pickOne<{ label: string; label_translations: Record<string, string> }>(data.transport_modes);
-  const modeLabel = mode
-    ? (locale && mode.label_translations?.[locale]) || mode.label
-    : null;
+  const status = effectiveStatus(data);
+  const modeLabel = localizedLabel(effectiveTransportMode(data), locale);
   return {
     id: data.id as string,
     reference: data.reference as string,
     description: (data.description as string | null) ?? null,
     status_id: (data.status_id as string | null) ?? null,
+    status_label: localizedLabel(status, locale),
+    status_color: status?.color ?? null,
+    status_type: status?.type ?? null,
+    archived_at: (data.archived_at as string | null) ?? null,
     estimated_price: (data.estimated_price as number | null) ?? null,
     currency: (data.currency as string | null) ?? null,
     origin_country: (data.origin_country as string | null) ?? null,
@@ -444,6 +478,7 @@ export type TenantParcelLookup = {
   client_id: string | null;
   status_id: string | null;
   transport_mode_id: string | null;
+  archived_at: string | null;
 };
 
 export async function findTenantParcelByReference(
@@ -453,7 +488,7 @@ export async function findTenantParcelByReference(
   const admin = createSupabaseAdmin();
   const { data } = await admin
     .from("parcels")
-    .select("id, client_id, status_id, transport_mode_id")
+    .select("id, client_id, status_id, transport_mode_id, archived_at")
     .eq("tenant_id", tenantId)
     .eq("reference", reference)
     .maybeSingle();
@@ -463,6 +498,7 @@ export async function findTenantParcelByReference(
     client_id: (data.client_id as string | null) ?? null,
     status_id: (data.status_id as string | null) ?? null,
     transport_mode_id: (data.transport_mode_id as string | null) ?? null,
+    archived_at: (data.archived_at as string | null) ?? null,
   };
 }
 

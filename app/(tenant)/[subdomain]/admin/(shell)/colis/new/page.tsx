@@ -25,8 +25,9 @@ export default async function NewParcelPage({ params }: Props) {
     listTransportModes(session.tenant.id, locale),
   ]);
 
+  // Statut proposé par défaut : le premier statut non système (ordre défini
+  // par le tenant), ex. « Reçu ».
   const initial =
-    statuses.find((s) => s.type === "initial") ??
     statuses.find((s) => s.code !== "pending_client_response") ??
     statuses[0];
 

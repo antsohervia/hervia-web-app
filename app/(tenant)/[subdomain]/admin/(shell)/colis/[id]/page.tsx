@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { ChangeStatusCard } from "../_change-status-card";
+import { ArchiveParcelCard } from "../_archive-parcel-card";
 import { EditParcelCard } from "../_edit-parcel-card";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,8 @@ export default async function ParcelDetailPage({ params }: Props) {
   ]);
 
   const currentStatus = statuses.find((s) => s.id === parcel.status_id) ?? null;
+  // Colis archivé : non traitable, détaché de son statut et de son mode.
+  const isArchived = parcel.archived_at != null;
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto space-y-4 sm:space-y-6">
@@ -70,18 +73,23 @@ export default async function ParcelDetailPage({ params }: Props) {
                 Initié par le client
               </span>
             ) : null}
+            {parcel.archived_at ? (
+              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-muted text-muted-foreground">
+                Archivé le {dateOnlyFmt.format(new Date(parcel.archived_at))}
+              </span>
+            ) : null}
           </div>
           <p className="text-sm text-muted-foreground mt-1">
             Client : {parcel.client_name ?? "non assigné"} · Créé le{" "}
             {dateFmt.format(new Date(parcel.created_at))}
           </p>
         </div>
-        {currentStatus ? (
+        {parcel.status_label ? (
           <span
             className="inline-flex items-center rounded-full px-3 py-1 text-xs font-medium text-white"
-            style={{ background: currentStatus.color }}
+            style={{ background: parcel.status_color ?? "#6B7280" }}
           >
-            {currentStatus.label}
+            {parcel.status_label}
           </span>
         ) : null}
       </div>
@@ -143,39 +151,43 @@ export default async function ParcelDetailPage({ params }: Props) {
         </Card>
 
         <div className="md:col-span-2 space-y-4 sm:space-y-6">
-          <EditParcelCard
-            subdomain={subdomain}
-            parcelId={parcel.id}
-            defaultCurrency={session.tenant.default_currency}
-            transportModes={transportModes}
-            initial={{
-              transport_mode_id: parcel.transport_mode_id,
-              description: parcel.description,
-              weight_kg: parcel.weight_kg,
-              volume_m3: parcel.volume_m3,
-              estimated_price: parcel.estimated_price,
-              currency: parcel.currency,
-              origin_country: parcel.origin_country,
-              destination_country: parcel.destination_country,
-              shipped_at: parcel.shipped_at,
-              estimated_delivery_at: parcel.estimated_delivery_at,
-            }}
-          />
+          {isArchived ? null : (
+            <EditParcelCard
+              subdomain={subdomain}
+              parcelId={parcel.id}
+              defaultCurrency={session.tenant.default_currency}
+              transportModes={transportModes}
+              initial={{
+                transport_mode_id: parcel.transport_mode_id,
+                description: parcel.description,
+                weight_kg: parcel.weight_kg,
+                volume_m3: parcel.volume_m3,
+                estimated_price: parcel.estimated_price,
+                currency: parcel.currency,
+                origin_country: parcel.origin_country,
+                destination_country: parcel.destination_country,
+                shipped_at: parcel.shipped_at,
+                estimated_delivery_at: parcel.estimated_delivery_at,
+              }}
+            />
+          )}
 
-          <ChangeStatusCard
-            subdomain={subdomain}
-            parcelId={parcel.id}
-            parcelReference={parcel.reference}
-            currentStatusId={parcel.status_id}
-            currentStatusType={currentStatus?.type ?? null}
-            statuses={statuses.map((s) => ({
-              id: s.id,
-              label: s.label,
-              color: s.color,
-              type: s.type,
-            }))}
-            canReopen={session.role === "entreprise_admin"}
-          />
+          {isArchived ? null : (
+            <ChangeStatusCard
+              subdomain={subdomain}
+              parcelId={parcel.id}
+              parcelReference={parcel.reference}
+              currentStatusId={parcel.status_id}
+              currentStatusType={currentStatus?.type ?? null}
+              statuses={statuses.map((s) => ({
+                id: s.id,
+                label: s.label,
+                color: s.color,
+                type: s.type,
+              }))}
+              canReopen={session.role === "entreprise_admin"}
+            />
+          )}
 
           <Card>
             <CardHeader>
@@ -212,6 +224,17 @@ export default async function ParcelDetailPage({ params }: Props) {
               )}
             </CardContent>
           </Card>
+
+          <ArchiveParcelCard
+            subdomain={subdomain}
+            parcelId={parcel.id}
+            parcelReference={parcel.reference}
+            isFinal={parcel.status_type === "final"}
+            archivedAt={parcel.archived_at}
+            canManage={
+              session.role === "entreprise_admin" && !session.impersonating
+            }
+          />
         </div>
       </div>
     </div>

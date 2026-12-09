@@ -15,7 +15,7 @@ type StatusOpt = {
   id: string;
   label: string;
   color: string;
-  type: "initial" | "intermediate" | "final";
+  type: "intermediate" | "final";
 };
 type TransportModeOpt = { id: string; label: string };
 

@@ -32,7 +32,7 @@ type StatusOpt = {
   id: string;
   label: string;
   color: string;
-  type: "initial" | "intermediate" | "final";
+  type: "intermediate" | "final";
 };
 
 type Props = {
@@ -40,7 +40,7 @@ type Props = {
   parcelId: string;
   parcelReference: string;
   currentStatusId: string | null;
-  currentStatusType: "initial" | "intermediate" | "final" | null;
+  currentStatusType: "intermediate" | "final" | null;
   statuses: StatusOpt[];
   canReopen: boolean;
 };

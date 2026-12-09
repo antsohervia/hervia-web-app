@@ -18,7 +18,12 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ subdomain: string }>;
-  searchParams: Promise<{ q?: string; status?: string; page?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    status?: string;
+    view?: string;
+    page?: string;
+  }>;
 };
 
 export default async function ParcelsListPage({ params, searchParams }: Props) {
@@ -29,6 +34,7 @@ export default async function ParcelsListPage({ params, searchParams }: Props) {
   const tCommon = await getTranslations("common");
   const locale = await getLocale();
   const page = sp.page ? Math.max(1, parseInt(sp.page, 10)) : 1;
+  const archived = sp.view === "archived";
 
   const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "short" });
 
@@ -36,6 +42,7 @@ export default async function ParcelsListPage({ params, searchParams }: Props) {
     listParcels(session.tenant.id, {
       q: sp.q,
       statusId: sp.status,
+      archived,
       page,
       pageSize: 25,
       locale,
@@ -98,6 +105,19 @@ export default async function ParcelsListPage({ params, searchParams }: Props) {
             ))}
           </select>
         </div>
+        <div className="space-y-1">
+          <label className="text-xs text-muted-foreground">
+            {t("viewFilter")}
+          </label>
+          <select
+            name="view"
+            defaultValue={archived ? "archived" : ""}
+            className="flex h-11 sm:h-9 w-full sm:w-auto rounded-md border border-input bg-transparent px-3 py-1 text-base sm:text-sm shadow-sm"
+          >
+            <option value="">{t("viewActive")}</option>
+            <option value="archived">{t("viewArchived")}</option>
+          </select>
+        </div>
         <Button type="submit" variant="outline" className="w-full sm:w-auto">
           {tCommon("filter")}
         </Button>
@@ -106,7 +126,9 @@ export default async function ParcelsListPage({ params, searchParams }: Props) {
       {rows.length === 0 ? (
         <div className="rounded-md border bg-card p-10 text-center">
           <Package className="size-6 mx-auto text-muted-foreground mb-2" />
-          <p className="text-sm text-muted-foreground">{t("noData")}</p>
+          <p className="text-sm text-muted-foreground">
+            {archived ? t("noArchived") : t("noData")}
+          </p>
         </div>
       ) : (
         <>

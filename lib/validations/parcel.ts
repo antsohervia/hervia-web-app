@@ -159,6 +159,15 @@ export type ChangeStatusState = {
   ok?: boolean;
 };
 
+export const ArchiveParcelSchema = z.object({
+  parcelId: z.uuid(),
+});
+
+export type ArchiveParcelState = {
+  errors?: { _form?: string[] };
+  ok?: boolean;
+};
+
 export const AddParcelByTrackingSchema = z.object({
   reference: z
     .string()
@@ -189,6 +198,6 @@ export type ScanResult = {
   reference: string;
   clientName?: string | null;
   created?: boolean;
-  errorType?: "already_at_status" | "is_final" | "error";
+  errorType?: "already_at_status" | "is_final" | "is_archived" | "error";
   errorMessage?: string;
 };
