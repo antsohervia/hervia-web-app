@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { isKnownCountry, isKnownCurrency } from "@/lib/reference/geo";
 
 export const RESERVED_SUBDOMAINS = [
   "www",
@@ -55,6 +56,26 @@ export const SUPPORTED_TIMEZONES = [
 
 export type SupportedTimezone = (typeof SUPPORTED_TIMEZONES)[number];
 
+/**
+ * Devise posée à la création du tenant. Le choix définitif appartient à
+ * l'administrateur du tenant (Réglages → Entreprise), pas au super-admin.
+ */
+export const DEFAULT_TENANT_CURRENCY = "EUR";
+
+const CountryCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{2}$/, "Code pays ISO sur 2 lettres")
+  .refine(isKnownCountry, "Pays inconnu");
+
+export const CurrencyCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/, "Code devise ISO sur 3 lettres")
+  .refine(isKnownCurrency, "Devise inconnue");
+
 export const CreateTenantSchema = z.object({
   name: z.string().trim().min(2, "Au moins 2 caractères").max(80),
   subdomain: z
@@ -72,17 +93,7 @@ export const CreateTenantSchema = z.object({
       "Ce sous-domaine est réservé",
     ),
   adminEmail: z.email("Email invalide"),
-  country: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .length(2, "Code pays ISO sur 2 lettres"),
-  defaultCurrency: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .length(3, "Code devise sur 3 lettres")
-    .regex(/^[A-Z]{3}$/, "Lettres majuscules uniquement"),
+  country: CountryCodeSchema,
 });
 
 export type CreateTenantInput = z.infer<typeof CreateTenantSchema>;
@@ -107,21 +118,21 @@ export const UpdateTenantSchema = z.object({
   tenantId: z.uuid(),
   name: z.string().trim().min(2, "Au moins 2 caractères").max(80),
   adminEmail: z.email("Email invalide"),
-  country: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .length(2, "Code pays ISO sur 2 lettres"),
-  defaultCurrency: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .length(3, "Code devise sur 3 lettres")
-    .regex(/^[A-Z]{3}$/, "Lettres majuscules uniquement"),
+  country: CountryCodeSchema,
   timezone: z.enum(SUPPORTED_TIMEZONES),
 });
 
 export type UpdateTenantInput = z.infer<typeof UpdateTenantSchema>;
+
+/** Réglage côté tenant (espace admin entreprise). */
+export const UpdateTenantCurrencySchema = z.object({
+  defaultCurrency: CurrencyCodeSchema,
+});
+
+export type UpdateTenantCurrencyState = {
+  errors?: { defaultCurrency?: string[]; _form?: string[] };
+  ok?: boolean;
+};
 
 export type CreateTenantState = {
   errors?: Partial<Record<keyof CreateTenantInput, string[]>> & {

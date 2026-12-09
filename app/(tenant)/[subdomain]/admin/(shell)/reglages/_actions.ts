@@ -4,8 +4,14 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import {
   assertNotImpersonatingTenant,
+  requireTenantAdmin,
   requireTenantSession,
 } from "@/lib/auth/tenant-dal";
+import { logTenantAudit } from "@/lib/parcels/audit";
+import {
+  UpdateTenantCurrencySchema,
+  type UpdateTenantCurrencyState,
+} from "@/lib/validations/tenant";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import {
@@ -16,11 +22,6 @@ import {
   ChangePasswordSchema,
   type ChangePasswordState,
 } from "@/lib/validations/password";
-import {
-  startPhoneAttachment,
-  confirmPhoneAttachment,
-  type PhoneVerificationState,
-} from "@/lib/auth/phone-verification";
 
 export async function updateProfileAction(
   _prev: UpdateProfileState | undefined,
@@ -119,38 +120,48 @@ export async function changePasswordAction(
 }
 
 /**
- * Rattachement d'un numéro vérifié au compte membre (étape 1 : envoi du code).
- * Le numéro vérifié vit dans `auth.users.phone` et autorise le login par SMS,
- * contrairement au champ décoratif `user_metadata.phone` du profil.
+ * Devise par défaut du tenant (appliquée aux nouveaux colis). Réservé à
+ * l'administrateur entreprise : le super-admin ne la définit plus.
  */
-export async function requestPhoneVerificationAction(
-  _prev: PhoneVerificationState | undefined,
+export async function updateTenantCurrencyAction(
+  _prev: UpdateTenantCurrencyState | undefined,
   formData: FormData,
-): Promise<PhoneVerificationState> {
+): Promise<UpdateTenantCurrencyState> {
   const subdomain = String(formData.get("subdomain") ?? "");
-  if (!subdomain) return { error: "Sous-domaine manquant" };
-
-  const session = await requireTenantSession(subdomain);
+  if (!subdomain) {
+    return { errors: { _form: ["Sous-domaine manquant"] } };
+  }
+  const session = await requireTenantAdmin(subdomain);
   assertNotImpersonatingTenant(session);
 
-  return startPhoneAttachment(String(formData.get("phone") ?? ""), subdomain);
-}
+  const parsed = UpdateTenantCurrencySchema.safeParse({
+    defaultCurrency: formData.get("defaultCurrency"),
+  });
+  if (!parsed.success) {
+    return {
+      errors: parsed.error.flatten()
+        .fieldErrors as UpdateTenantCurrencyState["errors"],
+    };
+  }
 
-/** Étape 2 : confirmation du code reçu par SMS. */
-export async function confirmPhoneVerificationAction(
-  _prev: PhoneVerificationState | undefined,
-  formData: FormData,
-): Promise<PhoneVerificationState> {
-  const subdomain = String(formData.get("subdomain") ?? "");
-  if (!subdomain) return { error: "Sous-domaine manquant" };
+  const previous = session.tenant.default_currency;
+  const next = parsed.data.defaultCurrency;
+  if (previous === next) return { ok: true };
 
-  const session = await requireTenantSession(subdomain);
-  assertNotImpersonatingTenant(session);
+  const admin = createSupabaseAdmin();
+  const { error } = await admin
+    .from("tenants")
+    .update({ default_currency: next })
+    .eq("id", session.tenant.id);
+  if (error) {
+    return { errors: { _form: [error.message] } };
+  }
 
-  const result = await confirmPhoneAttachment(
-    String(formData.get("phone") ?? ""),
-    String(formData.get("code") ?? ""),
-  );
-  if (result.ok) revalidatePath("/admin/reglages");
-  return result;
+  await logTenantAudit(admin, session, "tenant.currency.update", {
+    from: previous,
+    to: next,
+  });
+
+  revalidatePath(`/${subdomain}/admin`, "layout");
+  return { ok: true };
 }
