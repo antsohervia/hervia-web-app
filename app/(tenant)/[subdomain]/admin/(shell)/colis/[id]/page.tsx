@@ -21,6 +21,7 @@ import {
 import { ChangeStatusCard } from "../_change-status-card";
 import { ArchiveParcelCard } from "../_archive-parcel-card";
 import { EditParcelCard } from "../_edit-parcel-card";
+import { ParcelMeasuresCard } from "../_parcel-measures-card";
 
 export const dynamic = "force-dynamic";
 
@@ -138,17 +139,26 @@ export default async function ParcelDetailPage({ params }: Props) {
 
         <div className="md:col-span-2 space-y-4 sm:space-y-6">
           {isArchived ? null : (
-            <EditParcelCard
+            <ParcelMeasuresCard
               subdomain={subdomain}
               parcelId={parcel.id}
               currency={session.tenant.default_currency}
+              initial={{
+                weight_kg: parcel.weight_kg,
+                volume_m3: parcel.volume_m3,
+                estimated_price: parcel.estimated_price,
+              }}
+            />
+          )}
+
+          {isArchived ? null : (
+            <EditParcelCard
+              subdomain={subdomain}
+              parcelId={parcel.id}
               transportModes={transportModes}
               initial={{
                 transport_mode_id: parcel.transport_mode_id,
                 description: parcel.description,
-                weight_kg: parcel.weight_kg,
-                volume_m3: parcel.volume_m3,
-                estimated_price: parcel.estimated_price,
                 shipped_at: parcel.shipped_at,
               }}
             />

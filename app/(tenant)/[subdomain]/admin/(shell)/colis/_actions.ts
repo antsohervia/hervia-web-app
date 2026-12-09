@@ -12,11 +12,13 @@ import {
   ChangeStatusSchema,
   CreateParcelSchema,
   ArchiveParcelSchema,
+  UpdateParcelMeasuresSchema,
   UpdateParcelSchema,
   type ChangeStatusState,
   type CreateParcelState,
   type ArchiveParcelState,
   type ScanResult,
+  type UpdateParcelMeasuresState,
   type UpdateParcelState,
 } from "@/lib/validations/parcel";
 
@@ -152,9 +154,6 @@ export async function updateParcelAction(
     .update({
       transport_mode_id: data.transportModeId,
       description: data.description,
-      weight_kg: data.weightKg,
-      volume_m3: data.volumeM3,
-      estimated_price: data.estimatedPrice,
       shipped_at: data.shippedAt
         ? new Date(data.shippedAt).toISOString()
         : null,
@@ -165,6 +164,59 @@ export async function updateParcelAction(
 
   await logTenantAudit(admin, session, "tenant.parcel.update", {
     parcel_id: data.parcelId,
+  });
+
+  revalidatePath(`/${subdomain}/admin/colis`);
+  revalidatePath(`/${subdomain}/admin/colis/${data.parcelId}`);
+  return { ok: true };
+}
+
+export async function updateParcelMeasuresAction(
+  _prev: UpdateParcelMeasuresState | undefined,
+  formData: FormData,
+): Promise<UpdateParcelMeasuresState> {
+  const subdomain = String(formData.get("subdomain") ?? "");
+  const session = await requireTenantSession(subdomain);
+  assertNotImpersonatingTenant(session);
+
+  const parsed = UpdateParcelMeasuresSchema.safeParse(
+    Object.fromEntries(formData),
+  );
+  if (!parsed.success) {
+    const tree = parsed.error.flatten();
+    return { errors: tree.fieldErrors as UpdateParcelMeasuresState["errors"] };
+  }
+  const data = parsed.data;
+
+  const admin = createSupabaseAdmin();
+
+  const { data: existing } = await admin
+    .from("parcels")
+    .select("id, archived_at")
+    .eq("tenant_id", session.tenant.id)
+    .eq("id", data.parcelId)
+    .maybeSingle();
+  if (!existing) return { errors: { _form: ["Colis introuvable"] } };
+  if (existing.archived_at) {
+    return { errors: { _form: ["Colis archivé : lecture seule"] } };
+  }
+
+  const { error } = await admin
+    .from("parcels")
+    .update({
+      weight_kg: data.weightKg,
+      volume_m3: data.volumeM3,
+      estimated_price: data.estimatedPrice,
+    })
+    .eq("tenant_id", session.tenant.id)
+    .eq("id", data.parcelId);
+  if (error) return { errors: { _form: [error.message] } };
+
+  await logTenantAudit(admin, session, "tenant.parcel.update", {
+    parcel_id: data.parcelId,
+    weight_kg: data.weightKg,
+    volume_m3: data.volumeM3,
+    estimated_price: data.estimatedPrice,
   });
 
   revalidatePath(`/${subdomain}/admin/colis`);

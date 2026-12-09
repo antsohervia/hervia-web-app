@@ -59,9 +59,6 @@ export const UpdateParcelSchema = z.object({
     .or(z.literal(""))
     .transform((v) => (v ? v : null)),
   description: stringOptional,
-  weightKg: numericOptional,
-  volumeM3: numericOptional,
-  estimatedPrice: numericOptional,
   shippedAt: z
     .string()
     .trim()
@@ -70,6 +67,25 @@ export const UpdateParcelSchema = z.object({
     .or(z.literal(""))
     .transform((v) => (v ? v : null)),
 });
+
+// Mise à jour ciblée des mesures (poids, volume, estimation) depuis la fiche
+// colis, sans toucher aux autres champs.
+export const UpdateParcelMeasuresSchema = z.object({
+  parcelId: z.uuid(),
+  weightKg: numericOptional,
+  volumeM3: numericOptional,
+  estimatedPrice: numericOptional,
+});
+
+export type UpdateParcelMeasuresInput = z.infer<
+  typeof UpdateParcelMeasuresSchema
+>;
+export type UpdateParcelMeasuresState = {
+  errors?: Partial<Record<keyof UpdateParcelMeasuresInput, string[]>> & {
+    _form?: string[];
+  };
+  ok?: boolean;
+};
 
 export type UpdateParcelInput = z.infer<typeof UpdateParcelSchema>;
 export type UpdateParcelState = {

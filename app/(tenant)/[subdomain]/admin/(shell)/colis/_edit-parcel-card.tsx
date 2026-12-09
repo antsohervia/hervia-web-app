@@ -11,12 +11,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { UpdateParcelState } from "@/lib/validations/parcel";
 import { updateParcelAction } from "./_actions";
-import { MoneyInput } from "@/components/ui/money-input";
 import { ZonedDateInput } from "@/components/datetime/zoned-date-input";
 
 type TransportModeOpt = { id: string; label: string };
@@ -24,27 +22,17 @@ type TransportModeOpt = { id: string; label: string };
 type Props = {
   subdomain: string;
   parcelId: string;
-  currency: string;
   transportModes: TransportModeOpt[];
   initial: {
     transport_mode_id: string | null;
     description: string | null;
-    weight_kg: number | null;
-    volume_m3: number | null;
-    estimated_price: number | null;
     shipped_at: string | null;
   };
 };
 
-function toDateInput(iso: string | null): string {
-  if (!iso) return "";
-  return iso.slice(0, 10);
-}
-
 export function EditParcelCard({
   subdomain,
   parcelId,
-  currency,
   transportModes,
   initial,
 }: Props) {
@@ -104,7 +92,7 @@ export function EditParcelCard({
         {!editing ? (
           <p className="text-sm text-muted-foreground">
             Cliquez sur &quot;Modifier&quot; pour compléter ou corriger les
-            informations de transport, dimensions, estimation et date
+            informations de transport, description et date
             d&apos;expédition.
           </p>
         ) : (
@@ -163,60 +151,6 @@ export function EditParcelCard({
                 maxLength={200}
                 rows={2}
               />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="weightKg">Poids (kg)</Label>
-                <Input
-                  id="weightKg"
-                  name="weightKg"
-                  type="number"
-                  step="0.001"
-                  min="0"
-                  defaultValue={initial.weight_kg ?? ""}
-                />
-                {errors?.weightKg?.[0] ? (
-                  <p className="text-xs text-destructive">
-                    {errors.weightKg[0]}
-                  </p>
-                ) : null}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="volumeM3">Volume (m³)</Label>
-                <Input
-                  id="volumeM3"
-                  name="volumeM3"
-                  type="number"
-                  step="0.001"
-                  min="0"
-                  defaultValue={initial.volume_m3 ?? ""}
-                />
-                {errors?.volumeM3?.[0] ? (
-                  <p className="text-xs text-destructive">
-                    {errors.volumeM3[0]}
-                  </p>
-                ) : null}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="estimatedPrice">Estimation de prix</Label>
-                <MoneyInput
-                  id="estimatedPrice"
-                  name="estimatedPrice"
-                  currency={currency}
-                  placeholder="0"
-                  defaultValue={initial.estimated_price}
-                  aria-invalid={errors?.estimatedPrice ? true : undefined}
-                />
-                {errors?.estimatedPrice?.[0] ? (
-                  <p className="text-xs text-destructive">
-                    {errors.estimatedPrice[0]}
-                  </p>
-                ) : null}
-                <p className="text-xs text-muted-foreground">
-                  Indicatif, non contractuel.
-                </p>
-              </div>
             </div>
 
             <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
