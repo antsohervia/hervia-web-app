@@ -36,7 +36,6 @@ export default async function ParcelsListPage({ params, searchParams }: Props) {
   const page = sp.page ? Math.max(1, parseInt(sp.page, 10)) : 1;
   const archived = sp.view === "archived";
 
-  const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "short" });
 
   const [{ rows, total }, statuses] = await Promise.all([
     listParcels(session.tenant.id, {
@@ -161,12 +160,6 @@ export default async function ParcelsListPage({ params, searchParams }: Props) {
                       {r.transport_mode_label
                         ? ` · ${r.transport_mode_label}`
                         : ""}
-                      {r.destination_country
-                        ? ` · ${r.destination_country}`
-                        : ""}
-                      {r.estimated_delivery_at
-                        ? ` · ${dateFmt.format(new Date(r.estimated_delivery_at))}`
-                        : ""}
                     </p>
                   </div>
                   <ChevronRight className="size-5 text-muted-foreground shrink-0" />
@@ -184,8 +177,6 @@ export default async function ParcelsListPage({ params, searchParams }: Props) {
                   <TableHead>{t("columns.status")}</TableHead>
                   <TableHead>{t("columns.mode")}</TableHead>
                   <TableHead>{t("columns.source")}</TableHead>
-                  <TableHead>{t("columns.destination")}</TableHead>
-                  <TableHead>{t("columns.estimatedDelivery")}</TableHead>
                   <TableHead className="w-12" />
                 </TableRow>
               </TableHeader>
@@ -219,12 +210,6 @@ export default async function ParcelsListPage({ params, searchParams }: Props) {
                           {t("sourceTenant")}
                         </span>
                       )}
-                    </TableCell>
-                    <TableCell>{r.destination_country ?? "—"}</TableCell>
-                    <TableCell>
-                      {r.estimated_delivery_at
-                        ? dateFmt.format(new Date(r.estimated_delivery_at))
-                        : "—"}
                     </TableCell>
                     <TableCell>
                       <Button asChild variant="ghost" size="sm">

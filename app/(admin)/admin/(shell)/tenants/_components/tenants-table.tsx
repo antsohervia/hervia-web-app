@@ -10,6 +10,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { TenantRow } from "@/lib/tenants/repo";
+import { getDateFormatter } from "@/lib/datetime/server";
+import { DATE_SHORT } from "@/lib/datetime/format";
 
 type SortField = "name" | "subdomain" | "status" | "created_at";
 
@@ -84,7 +86,8 @@ function SortHeader({
   );
 }
 
-export function TenantsTable({ rows, sort, order, searchParams }: Props) {
+export async function TenantsTable({ rows, sort, order, searchParams }: Props) {
+  const dates = await getDateFormatter();
   if (rows.length === 0) {
     return (
       <div className="rounded-lg border bg-card p-12 text-center text-sm text-muted-foreground">
@@ -156,7 +159,7 @@ export function TenantsTable({ rows, sort, order, searchParams }: Props) {
                 <StatusBadge status={r.status} />
               </TableCell>
               <TableCell className="text-muted-foreground">
-                {new Date(r.created_at).toLocaleDateString("fr-FR")}
+                {dates.instant(r.created_at, DATE_SHORT)}
               </TableCell>
               <TableCell className="text-right">{r.client_count}</TableCell>
               <TableCell className="text-right">{r.parcel_count}</TableCell>

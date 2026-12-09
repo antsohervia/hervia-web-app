@@ -12,6 +12,8 @@ import {
 } from "@/components/ui/table";
 import type { ClientListRow } from "@/lib/clients/repo";
 import { RecoveryLinkDialog } from "./recovery-link-dialog";
+import { useDateFormatter } from "@/components/datetime/viewer-timezone";
+import { DATE_SHORT } from "@/lib/datetime/format";
 
 const STATUS_VARIANT: Record<
   ClientListRow["status"],
@@ -32,7 +34,7 @@ export function ClientsTable({
   canEdit: boolean;
 }) {
   const t = useTranslations("clients");
-  const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "short" });
+  const dates = useDateFormatter();
 
   if (clients.length === 0) {
     return null;
@@ -60,7 +62,7 @@ export function ClientsTable({
                 ) : null}
                 <p className="text-xs text-muted-foreground">
                   {t("columns.parcels")}: {c.parcel_count} ·{" "}
-                  {dateFmt.format(new Date(c.created_at))}
+                  {dates.instant(c.created_at, DATE_SHORT)}
                 </p>
               </div>
               <Badge variant={STATUS_VARIANT[c.status]} className="shrink-0">
@@ -121,7 +123,7 @@ export function ClientsTable({
                 </TableCell>
                 <TableCell className="text-center">{c.parcel_count}</TableCell>
                 <TableCell className="text-sm text-muted-foreground">
-                  {dateFmt.format(new Date(c.created_at))}
+                  {dates.instant(c.created_at, DATE_SHORT)}
                 </TableCell>
                 {canEdit ? (
                   <TableCell className="text-right">

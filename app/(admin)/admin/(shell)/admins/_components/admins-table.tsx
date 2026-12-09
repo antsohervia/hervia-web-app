@@ -11,14 +11,16 @@ import { ADMIN_ROLE_LABELS } from "@/lib/auth/roles";
 import type { AdminAccount } from "@/lib/admins/repo";
 import { RoleSelectDialog } from "./role-select-dialog";
 import { DisableAdminDialog } from "./disable-admin-dialog";
+import { getDateFormatter } from "@/lib/datetime/server";
 
-export function AdminsTable({
+export async function AdminsTable({
   admins,
   currentUserId,
 }: {
   admins: AdminAccount[];
   currentUserId: string;
 }) {
+  const dates = await getDateFormatter();
   return (
     <div className="rounded-lg border bg-card overflow-hidden">
       <Table>
@@ -51,7 +53,7 @@ export function AdminsTable({
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">
                   {a.lastSignInAt
-                    ? new Date(a.lastSignInAt).toLocaleString("fr-FR")
+                    ? dates.instant(a.lastSignInAt)
                     : "—"}
                 </TableCell>
                 <TableCell>

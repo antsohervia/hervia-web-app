@@ -13,6 +13,8 @@ import {
 import type { TenantMemberAccount } from "@/lib/tenants/members-repo";
 import { ResendInvitationDialog } from "./resend-invitation-dialog";
 import { RemoveMemberDialog } from "./remove-member-dialog";
+import { useDateFormatter } from "@/components/datetime/viewer-timezone";
+import { DATE_SHORT } from "@/lib/datetime/format";
 
 export function PendingInvitationsTable({
   members,
@@ -24,7 +26,7 @@ export function PendingInvitationsTable({
   canEdit: boolean;
 }) {
   const t = useTranslations("users");
-  const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: "short" });
+  const dates = useDateFormatter();
 
   if (members.length === 0) return null;
 
@@ -48,7 +50,7 @@ export function PendingInvitationsTable({
                 <p className="font-medium break-all">{m.email}</p>
                 <p className="text-xs text-muted-foreground">
                   {t("table.invitedAt")} :{" "}
-                  {dateFmt.format(new Date(m.invitedAt))}
+                  {dates.instant(m.invitedAt, DATE_SHORT)}
                 </p>
               </div>
               <Badge variant="outline" className="shrink-0">
@@ -95,7 +97,7 @@ export function PendingInvitationsTable({
                   <Badge variant="outline">{t(`roles.${m.role}`)}</Badge>
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">
-                  {dateFmt.format(new Date(m.invitedAt))}
+                  {dates.instant(m.invitedAt, DATE_SHORT)}
                 </TableCell>
                 {canEdit ? (
                   <TableCell className="text-right">

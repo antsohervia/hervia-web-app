@@ -20,6 +20,8 @@ import { SuspendDialog } from "../_components/suspend-dialog";
 import { DeleteDialog } from "../_components/delete-dialog";
 import { ReactivateButton } from "../_components/reactivate-button";
 import { ImpersonateButton } from "../_components/impersonate-button";
+import { getDateFormatter } from "@/lib/datetime/server";
+import { DATETIME_SECONDS } from "@/lib/datetime/format";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,7 @@ export default async function TenantDetailPage({ params }: Props) {
   const session = await requirePlatformAdmin();
   const { id } = await params;
   const tenant = await getTenant(id);
+  const dates = await getDateFormatter();
   if (!tenant) notFound();
   const canManage = canManageTenants(session.role);
 
@@ -100,14 +103,13 @@ export default async function TenantDetailPage({ params }: Props) {
           <CardContent className="text-sm space-y-3">
             <Row label="Sous-domaine" value={tenant.subdomain} />
             <Row label="Devise" value={tenant.default_currency} />
-            <Row label="Fuseau horaire" value={tenant.timezone} />
             <Row
               label="Créé le"
-              value={new Date(tenant.created_at).toLocaleString("fr-FR")}
+              value={dates.instant(tenant.created_at, DATETIME_SECONDS)}
             />
             <Row
               label="Mise à jour"
-              value={new Date(tenant.updated_at).toLocaleString("fr-FR")}
+              value={dates.instant(tenant.updated_at, DATETIME_SECONDS)}
             />
           </CardContent>
         </Card>
@@ -131,7 +133,7 @@ export default async function TenantDetailPage({ params }: Props) {
                 label="Date"
                 value={
                   tenant.suspended_at
-                    ? new Date(tenant.suspended_at).toLocaleString("fr-FR")
+                    ? dates.instant(tenant.suspended_at, DATETIME_SECONDS)
                     : "—"
                 }
               />

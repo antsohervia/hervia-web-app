@@ -12,6 +12,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { getTenant } from "@/lib/tenants/repo";
+import { getDateFormatter } from "@/lib/datetime/server";
+import { DATETIME_SECONDS } from "@/lib/datetime/format";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,7 @@ type Props = {
 export default async function TenantAuditPage({ params }: Props) {
   const { id } = await params;
   const tenant = await getTenant(id);
+  const dates = await getDateFormatter();
   if (!tenant) notFound();
 
   const admin = createSupabaseAdmin();
@@ -70,7 +73,7 @@ export default async function TenantAuditPage({ params }: Props) {
             {(logs ?? []).map((l) => (
               <TableRow key={l.id as string}>
                 <TableCell className="text-xs whitespace-nowrap">
-                  {new Date(l.created_at as string).toLocaleString("fr-FR")}
+                  {dates.instant(l.created_at as string, DATETIME_SECONDS)}
                 </TableCell>
                 <TableCell>
                   <code className="text-xs">{l.action as string}</code>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarClock, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { getLocale } from "next-intl/server";
 import { requireClientSession } from "@/lib/auth/client-dal";
 import { getClientParcelDetail } from "@/lib/clients/repo";
@@ -8,14 +8,9 @@ import { listParcelEvents, listStatuses } from "@/lib/parcels/repo";
 import { getClientBrand } from "@/lib/branding/client-theme";
 import { Button } from "@/components/ui/button";
 import { RealtimeParcelRefresh } from "./_realtime-parcel-refresh";
+import { getDateFormatter } from "@/lib/datetime/server";
 
 export const dynamic = "force-dynamic";
-
-const dateFmt = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "long",
-  timeStyle: "short",
-});
-const dateOnlyFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
 
 type Props = {
   params: Promise<{ subdomain: string; id: string }>;
@@ -26,6 +21,7 @@ export default async function ClientParcelDetailPage({ params }: Props) {
   const session = await requireClientSession(subdomain);
   const brand = getClientBrand(session.tenant);
   const locale = await getLocale();
+  const dates = await getDateFormatter();
 
   const parcel = await getClientParcelDetail(
     id,
@@ -114,21 +110,8 @@ export default async function ClientParcelDetailPage({ params }: Props) {
             ) : null}
           </div>
 
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {parcel.estimated_delivery_at && !isFinal ? (
-              <InfoTile
-                icon={<CalendarClock className="size-4" />}
-                label="Livraison estimée"
-                value={dateOnlyFmt.format(
-                  new Date(parcel.estimated_delivery_at),
-                )}
-                tint={`color-mix(in srgb, ${brand.primary} 12%, transparent)`}
-                border={`color-mix(in srgb, ${brand.primary} 30%, ${brand.palette.border})`}
-                accent={brand.primary}
-                muted={brand.palette.muted}
-              />
-            ) : null}
-            {isFinal ? (
+          {isFinal ? (
+            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <InfoTile
                 icon={<CheckCircle2 className="size-4" />}
                 label="Statut"
@@ -138,19 +121,8 @@ export default async function ClientParcelDetailPage({ params }: Props) {
                 accent={statusColor}
                 muted={brand.palette.muted}
               />
-            ) : null}
-            {parcel.origin_country || parcel.destination_country ? (
-              <InfoTile
-                label="Itinéraire"
-                value={[parcel.origin_country, parcel.destination_country]
-                  .filter(Boolean)
-                  .join(" → ") || "—"}
-                tint={brand.palette.cardElevated}
-                border={brand.palette.border}
-                muted={brand.palette.muted}
-              />
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
       </section>
 
@@ -209,7 +181,7 @@ export default async function ClientParcelDetailPage({ params }: Props) {
                     className="text-xs mt-0.5"
                     style={{ color: brand.palette.muted }}
                   >
-                    {dateFmt.format(new Date(e.occurred_at))}
+                    {dates.instant(e.occurred_at, { dateStyle: "long", timeStyle: "short" })}
                   </p>
                   {e.comment ? (
                     <p className="text-sm mt-2 whitespace-pre-line">

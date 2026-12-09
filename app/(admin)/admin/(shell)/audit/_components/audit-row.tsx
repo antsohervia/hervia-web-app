@@ -5,9 +5,12 @@ import Link from "next/link";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { AuditLogRow } from "@/lib/audit/repo";
+import { useDateFormatter } from "@/components/datetime/viewer-timezone";
+import { DATETIME_SECONDS } from "@/lib/datetime/format";
 
 export function AuditRow({ row }: { row: AuditLogRow }) {
   const [open, setOpen] = useState(false);
+  const dates = useDateFormatter();
   const hasPayload =
     row.payload && Object.keys(row.payload as object).length > 0;
 
@@ -15,7 +18,7 @@ export function AuditRow({ row }: { row: AuditLogRow }) {
     <>
       <TableRow>
         <TableCell className="text-xs whitespace-nowrap">
-          {new Date(row.created_at).toLocaleString("fr-FR")}
+          {dates.instant(row.created_at, DATETIME_SECONDS)}
         </TableCell>
         <TableCell>
           <code className="text-xs">{row.action}</code>

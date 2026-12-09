@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getLocale } from "next-intl/server";
 import { requireTenantSession } from "@/lib/auth/tenant-dal";
+import { getDateFormatter } from "@/lib/datetime/server";
+import { DATE_SHORT } from "@/lib/datetime/format";
 import {
   getParcel,
   listParcelEvents,
@@ -22,13 +24,6 @@ import { EditParcelCard } from "../_edit-parcel-card";
 
 export const dynamic = "force-dynamic";
 
-const dateFmt = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
-
-const dateOnlyFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short" });
-
 type Props = {
   params: Promise<{ subdomain: string; id: string }>;
 };
@@ -37,6 +32,7 @@ export default async function ParcelDetailPage({ params }: Props) {
   const { subdomain, id } = await params;
   const session = await requireTenantSession(subdomain);
   const locale = await getLocale();
+  const dates = await getDateFormatter();
 
   const parcel = await getParcel(session.tenant.id, id, locale);
   if (!parcel) notFound();
@@ -75,13 +71,13 @@ export default async function ParcelDetailPage({ params }: Props) {
             ) : null}
             {parcel.archived_at ? (
               <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-muted text-muted-foreground">
-                Archivé le {dateOnlyFmt.format(new Date(parcel.archived_at))}
+                Archivé le {dates.instant(parcel.archived_at, DATE_SHORT)}
               </span>
             ) : null}
           </div>
           <p className="text-sm text-muted-foreground mt-1">
             Client : {parcel.client_name ?? "non assigné"} · Créé le{" "}
-            {dateFmt.format(new Date(parcel.created_at))}
+            {dates.instant(parcel.created_at)}
           </p>
         </div>
         {parcel.status_label ? (
@@ -119,26 +115,16 @@ export default async function ParcelDetailPage({ params }: Props) {
               value={
                 parcel.estimated_price
                   ? `${parcel.estimated_price.toLocaleString("fr-FR")} ${
-                      parcel.currency ?? ""
+                      session.tenant.default_currency
                     }`
                   : null
               }
             />
-            <Row label="Origine" value={parcel.origin_country} />
-            <Row label="Destination" value={parcel.destination_country} />
             <Row
               label="Expédié le"
               value={
                 parcel.shipped_at
-                  ? dateFmt.format(new Date(parcel.shipped_at))
-                  : null
-              }
-            />
-            <Row
-              label="Livraison estimée"
-              value={
-                parcel.estimated_delivery_at
-                  ? dateOnlyFmt.format(new Date(parcel.estimated_delivery_at))
+                  ? dates.instant(parcel.shipped_at)
                   : null
               }
             />
@@ -155,7 +141,6 @@ export default async function ParcelDetailPage({ params }: Props) {
             <EditParcelCard
               subdomain={subdomain}
               parcelId={parcel.id}
-              defaultCurrency={session.tenant.default_currency}
               transportModes={transportModes}
               initial={{
                 transport_mode_id: parcel.transport_mode_id,
@@ -163,11 +148,7 @@ export default async function ParcelDetailPage({ params }: Props) {
                 weight_kg: parcel.weight_kg,
                 volume_m3: parcel.volume_m3,
                 estimated_price: parcel.estimated_price,
-                currency: parcel.currency,
-                origin_country: parcel.origin_country,
-                destination_country: parcel.destination_country,
                 shipped_at: parcel.shipped_at,
-                estimated_delivery_at: parcel.estimated_delivery_at,
               }}
             />
           )}
@@ -212,7 +193,7 @@ export default async function ParcelDetailPage({ params }: Props) {
                         {e.status_label ?? "Évènement"}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {dateFmt.format(new Date(e.occurred_at))}
+                        {dates.instant(e.occurred_at)}
                         {e.actor_email ? ` · ${e.actor_email}` : ""}
                       </p>
                       {e.comment ? (

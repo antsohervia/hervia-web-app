@@ -15,10 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AddParcelModal } from "./_add-parcel-modal";
 import { RealtimeParcelsRefresh } from "./_realtime-parcels-refresh";
+import { getDateFormatter } from "@/lib/datetime/server";
+import { DATE_SHORT } from "@/lib/datetime/format";
+import { zonedDayStartUtc, zonedParts } from "@/lib/datetime/zoned";
 
 export const dynamic = "force-dynamic";
-
-const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short" });
 
 type Props = {
   params: Promise<{ subdomain: string }>;
@@ -30,28 +31,30 @@ type Props = {
   }>;
 };
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** Bornes de période calculées dans le fuseau du lecteur (UTC si inconnu). */
 function periodToRange(
   period: string | undefined,
+  timeZone: string,
 ): { from?: string; to?: string } {
-  const now = new Date();
+  const now = zonedParts(new Date(), timeZone);
   if (period === "month") {
-    const from = new Date(now.getFullYear(), now.getMonth(), 1);
-    return { from: from.toISOString() };
+    return { from: zonedDayStartUtc(`${now.year}-${pad2(now.month)}-01`, timeZone) };
   }
   if (period === "3months") {
-    const from = new Date(now);
-    from.setMonth(from.getMonth() - 3);
+    const from = new Date();
+    from.setUTCMonth(from.getUTCMonth() - 3);
     return { from: from.toISOString() };
   }
   if (period === "year") {
-    const from = new Date(now.getFullYear(), 0, 1);
-    return { from: from.toISOString() };
+    return { from: zonedDayStartUtc(`${now.year}-01-01`, timeZone) };
   }
   return {};
 }
 
-function greeting(): string {
-  const h = new Date().getHours();
+function greeting(timeZone: string): string {
+  const h = zonedParts(new Date(), timeZone).hour;
   if (h < 6) return "Bonsoir";
   if (h < 18) return "Bonjour";
   return "Bonsoir";
@@ -66,11 +69,13 @@ export default async function ClientDashboardPage({
   const session = await requireClientSession(subdomain);
   const brand = getClientBrand(session.tenant);
   const locale = await getLocale();
+  const dates = await getDateFormatter();
+  const timeZone = dates.timeZone ?? "UTC";
 
   const page = sp.page ? Math.max(1, parseInt(sp.page, 10)) : 1;
   const statusType =
     sp.status === "active" || sp.status === "final" ? sp.status : "all";
-  const range = periodToRange(sp.period);
+  const range = periodToRange(sp.period, timeZone);
 
   const [{ rows, total, pageSize }, stats, transportModes] = await Promise.all([
     listClientParcels(session.clientId, session.tenant.id, {
@@ -119,7 +124,7 @@ export default async function ClientDashboardPage({
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mt-2">
             <div className="min-w-0">
               <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-                {greeting()}, {firstName}
+                {greeting(timeZone)}, {firstName}
               </h1>
               <p
                 className="text-sm mt-1.5 max-w-xl"
@@ -270,14 +275,11 @@ export default async function ClientDashboardPage({
           <ul className="space-y-2">
             {rows.map((r) => {
               const isFinal = r.status_type === "final";
+              // Livré : instant (fuseau du lecteur).
               const dateLabel = isFinal
-                ? r.updated_at
-                : r.estimated_delivery_at;
-              const dateLabelText = isFinal
-                ? "Livré le"
-                : r.estimated_delivery_at
-                  ? "Livraison estimée"
-                  : "Mis à jour le";
+                ? dates.instant(r.updated_at, DATE_SHORT)
+                : null;
+              const dateLabelText = "Livré le";
               const statusColor = r.status_color ?? brand.palette.muted;
               return (
                 <li key={r.id}>
@@ -309,13 +311,13 @@ export default async function ClientDashboardPage({
                             className="text-xs mt-1.5"
                             style={{ color: brand.palette.muted }}
                           >
-                            Créé le {dateFmt.format(new Date(r.created_at))}
+                            Créé le {dates.instant(r.created_at, DATE_SHORT)}
                             {dateLabel ? (
                               <>
                                 {" · "}
                                 {dateLabelText}{" "}
                                 <span style={{ color: brand.palette.text }}>
-                                  {dateFmt.format(new Date(dateLabel))}
+                                  {dateLabel}
                                 </span>
                               </>
                             ) : null}

@@ -15,6 +15,8 @@ import {
   markNotificationRead,
   type ClientNotification,
 } from "./_notifications-actions";
+import { useDateFormatter } from "@/components/datetime/viewer-timezone";
+import type { DateFormatter } from "@/lib/datetime/format";
 
 type Props = {
   subdomain: string;
@@ -27,12 +29,7 @@ type Props = {
   initialHasMore: boolean;
 };
 
-const dtfRelative = new Intl.DateTimeFormat("fr-FR", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
-
-function formatWhen(iso: string): string {
+function formatWhen(iso: string, dates: DateFormatter): string {
   const d = new Date(iso);
   const diffMs = Date.now() - d.getTime();
   const m = Math.floor(diffMs / 60_000);
@@ -42,7 +39,7 @@ function formatWhen(iso: string): string {
   if (h < 24) return `il y a ${h} h`;
   const days = Math.floor(h / 24);
   if (days < 7) return `il y a ${days} j`;
-  return dtfRelative.format(d);
+  return dates.instant(d);
 }
 
 export function NotificationsBell({
@@ -56,6 +53,7 @@ export function NotificationsBell({
   initialHasMore,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const dates = useDateFormatter();
   const [items, setItems] = useState<ClientNotification[]>(initialItems);
   const [unread, setUnread] = useState(initialUnreadCount);
   const [hasMore, setHasMore] = useState(initialHasMore);
@@ -290,7 +288,7 @@ export function NotificationsBell({
                           className="text-[11px] mt-1"
                           style={{ color: brandMuted }}
                         >
-                          {formatWhen(n.created_at)}
+                          {formatWhen(n.created_at, dates)}
                         </p>
                       </div>
                     </button>

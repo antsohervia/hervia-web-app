@@ -13,6 +13,7 @@ import {
 import type { TenantMemberAccount } from "@/lib/tenants/members-repo";
 import { RoleChangeDialog } from "./role-change-dialog";
 import { RemoveMemberDialog } from "./remove-member-dialog";
+import { useDateFormatter } from "@/components/datetime/viewer-timezone";
 
 export function MembersTable({
   members,
@@ -24,10 +25,7 @@ export function MembersTable({
   canEdit: boolean;
 }) {
   const t = useTranslations("users");
-  const dateFmt = new Intl.DateTimeFormat(undefined, {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  const dates = useDateFormatter();
 
   if (members.length === 0) {
     return (
@@ -58,7 +56,7 @@ export function MembersTable({
                 <p className="text-xs text-muted-foreground">
                   {t("table.lastSignIn")} :{" "}
                   {m.lastSignInAt
-                    ? dateFmt.format(new Date(m.lastSignInAt))
+                    ? dates.instant(m.lastSignInAt)
                     : "—"}
                 </p>
               </div>
@@ -115,7 +113,7 @@ export function MembersTable({
                 </TableCell>
                 <TableCell className="text-sm text-muted-foreground">
                   {m.lastSignInAt
-                    ? dateFmt.format(new Date(m.lastSignInAt))
+                    ? dates.instant(m.lastSignInAt)
                     : "—"}
                 </TableCell>
                 {canEdit ? (

@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/card";
 import type { ArchiveParcelState } from "@/lib/validations/parcel";
 import { archiveParcelAction } from "./_actions";
+import { useDateFormatter } from "@/components/datetime/viewer-timezone";
+import { DATE_SHORT } from "@/lib/datetime/format";
 
 type Props = {
   subdomain: string;
@@ -34,8 +36,6 @@ type Props = {
 };
 
 const FORM_ID = "archive-parcel-form";
-
-const dateFmt = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short" });
 
 export function ArchiveParcelCard({
   subdomain,
@@ -49,6 +49,7 @@ export function ArchiveParcelCard({
     ArchiveParcelState,
     FormData
   >(archiveParcelAction, {});
+  const dates = useDateFormatter();
 
   useEffect(() => {
     if (state?.ok) toast.success("Colis archivé");
@@ -64,7 +65,7 @@ export function ArchiveParcelCard({
             Colis archivé
           </CardTitle>
           <p className="text-xs text-muted-foreground mt-1">
-            Archivé le {dateFmt.format(new Date(archivedAt))}. Ce colis n&apos;est
+            Archivé le {dates.instant(archivedAt, DATE_SHORT)}. Ce colis n&apos;est
             plus traitable : il est consultable en lecture seule, historique
             compris.
           </p>
