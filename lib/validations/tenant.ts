@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { isKnownCountry, isKnownCurrency } from "@/lib/reference/geo";
+import { isKnownCurrency } from "@/lib/reference/geo";
 
 export const RESERVED_SUBDOMAINS = [
   "www",
@@ -62,12 +62,11 @@ export type SupportedTimezone = (typeof SUPPORTED_TIMEZONES)[number];
  */
 export const DEFAULT_TENANT_CURRENCY = "EUR";
 
-const CountryCodeSchema = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^[A-Z]{2}$/, "Code pays ISO sur 2 lettres")
-  .refine(isKnownCountry, "Pays inconnu");
+/**
+ * Pays posé à la création (colonne `tenants.country` NOT NULL). Il n'est plus
+ * saisi par le super-admin.
+ */
+export const DEFAULT_TENANT_COUNTRY = "FR";
 
 export const CurrencyCodeSchema = z
   .string()
@@ -93,7 +92,6 @@ export const CreateTenantSchema = z.object({
       "Ce sous-domaine est réservé",
     ),
   adminEmail: z.email("Email invalide"),
-  country: CountryCodeSchema,
 });
 
 export type CreateTenantInput = z.infer<typeof CreateTenantSchema>;
@@ -118,7 +116,6 @@ export const UpdateTenantSchema = z.object({
   tenantId: z.uuid(),
   name: z.string().trim().min(2, "Au moins 2 caractères").max(80),
   adminEmail: z.email("Email invalide"),
-  country: CountryCodeSchema,
   timezone: z.enum(SUPPORTED_TIMEZONES),
 });
 

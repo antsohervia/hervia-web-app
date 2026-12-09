@@ -13,28 +13,11 @@ import {
 } from "@/lib/validations/tenant";
 import { updateTenantAction } from "../_actions";
 
-const COUNTRIES: { code: string; name: string }[] = [
-  { code: "FR", name: "France" },
-  { code: "BE", name: "Belgique" },
-  { code: "CH", name: "Suisse" },
-  { code: "LU", name: "Luxembourg" },
-  { code: "MA", name: "Maroc" },
-  { code: "DZ", name: "Algérie" },
-  { code: "TN", name: "Tunisie" },
-  { code: "SN", name: "Sénégal" },
-  { code: "CI", name: "Côte d'Ivoire" },
-  { code: "CM", name: "Cameroun" },
-];
-
-const CURRENCIES = ["EUR", "USD", "CHF", "MAD", "DZD", "TND", "XOF", "XAF"];
-
 export type EditTenantInitial = {
   id: string;
   subdomain: string;
   name: string;
   adminEmail: string;
-  country: string;
-  defaultCurrency: string;
   timezone: string;
   status: "active" | "suspended" | "deleted";
 };
@@ -50,12 +33,6 @@ export function EditTenantForm({ tenant }: { tenant: EditTenantInitial }) {
     if (state?.errors?._form?.[0]) toast.error(state.errors._form[0]);
   }, [state]);
 
-  const countryDefault = COUNTRIES.some((c) => c.code === tenant.country)
-    ? tenant.country
-    : "FR";
-  const currencyDefault = CURRENCIES.includes(tenant.defaultCurrency)
-    ? tenant.defaultCurrency
-    : "EUR";
   const timezoneDefault = (SUPPORTED_TIMEZONES as readonly string[]).includes(
     tenant.timezone,
   )
@@ -121,53 +98,6 @@ export function EditTenantForm({ tenant }: { tenant: EditTenantInitial }) {
             {state.errors.adminEmail[0]}
           </p>
         ) : null}
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="country">Pays</Label>
-          <select
-            id="country"
-            name="country"
-            defaultValue={countryDefault}
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
-            required
-          >
-            {COUNTRIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          {state?.errors?.country?.[0] ? (
-            <p className="text-xs text-destructive">{state.errors.country[0]}</p>
-          ) : null}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="defaultCurrency">Devise par défaut</Label>
-          <select
-            id="defaultCurrency"
-            name="defaultCurrency"
-            defaultValue={currencyDefault}
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
-            required
-          >
-            {CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          <p className="text-xs text-muted-foreground">
-            Appliqué aux nouveaux colis. Les colis existants conservent leur
-            devise.
-          </p>
-          {state?.errors?.defaultCurrency?.[0] ? (
-            <p className="text-xs text-destructive">
-              {state.errors.defaultCurrency[0]}
-            </p>
-          ) : null}
-        </div>
       </div>
 
       <div className="space-y-2">

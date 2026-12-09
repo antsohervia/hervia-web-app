@@ -15,6 +15,7 @@ import { logAudit } from "@/lib/audit/log";
 import { sendTenantInvitationEmail } from "@/lib/email/send";
 import {
   CreateTenantSchema,
+  DEFAULT_TENANT_COUNTRY,
   DEFAULT_TENANT_CURRENCY,
   DeleteTenantSchema,
   SuspendTenantSchema,
@@ -42,7 +43,8 @@ export async function createTenantAction(
     const tree = parsed.error.flatten();
     return { errors: tree.fieldErrors as CreateTenantState["errors"] };
   }
-  const { name, subdomain, adminEmail, country } = parsed.data;
+  const { name, subdomain, adminEmail } = parsed.data;
+  const country = DEFAULT_TENANT_COUNTRY;
   const defaultCurrency = DEFAULT_TENANT_CURRENCY;
   const admin = createSupabaseAdmin();
 
@@ -339,13 +341,13 @@ export async function updateTenantAction(
     const tree = parsed.error.flatten();
     return { errors: tree.fieldErrors as UpdateTenantState["errors"] };
   }
-  const { tenantId, name, adminEmail, country, timezone } = parsed.data;
+  const { tenantId, name, adminEmail, timezone } = parsed.data;
 
   const admin = createSupabaseAdmin();
   const { data: tenant, error: getErr } = await admin
     .from("tenants")
     .select(
-      "id, name, country, timezone, status, subdomain",
+      "id, name, timezone, status, subdomain",
     )
     .eq("id", tenantId)
     .maybeSingle();
@@ -415,8 +417,6 @@ export async function updateTenantAction(
 
   const changes: Record<string, { from: unknown; to: unknown }> = {};
   if (tenant.name !== name) changes.name = { from: tenant.name, to: name };
-  if (tenant.country !== country)
-    changes.country = { from: tenant.country, to: country };
   if (tenant.timezone !== timezone)
     changes.timezone = { from: tenant.timezone, to: timezone };
   if (emailChanged)
@@ -426,7 +426,6 @@ export async function updateTenantAction(
     .from("tenants")
     .update({
       name,
-      country,
       timezone,
     })
     .eq("id", tenantId);

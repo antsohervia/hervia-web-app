@@ -12,21 +12,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { createTenantAction } from "../_actions";
 import type { CreateTenantState } from "@/lib/validations/tenant";
 
-const COUNTRIES: { code: string; name: string }[] = [
-  { code: "FR", name: "France" },
-  { code: "BE", name: "Belgique" },
-  { code: "CH", name: "Suisse" },
-  { code: "LU", name: "Luxembourg" },
-  { code: "MA", name: "Maroc" },
-  { code: "DZ", name: "Algérie" },
-  { code: "TN", name: "Tunisie" },
-  { code: "SN", name: "Sénégal" },
-  { code: "CI", name: "Côte d'Ivoire" },
-  { code: "CM", name: "Cameroun" },
-];
-
-const CURRENCIES = ["EUR", "USD", "CHF", "MAD", "DZD", "TND", "XOF", "XAF"];
-
 export function CreateTenantForm() {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
@@ -90,49 +75,6 @@ export function CreateTenantForm() {
         errors={state?.errors?.adminEmail}
         helper="Un email d'invitation (lien valable 72h) sera envoyé à cette adresse."
       />
-
-      <div className="grid grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="country">Pays</Label>
-          <select
-            id="country"
-            name="country"
-            defaultValue="FR"
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
-            required
-          >
-            {COUNTRIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          {state?.errors?.country?.[0] ? (
-            <p className="text-xs text-destructive">{state.errors.country[0]}</p>
-          ) : null}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="defaultCurrency">Devise par défaut</Label>
-          <select
-            id="defaultCurrency"
-            name="defaultCurrency"
-            defaultValue="EUR"
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
-            required
-          >
-            {CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          {state?.errors?.defaultCurrency?.[0] ? (
-            <p className="text-xs text-destructive">
-              {state.errors.defaultCurrency[0]}
-            </p>
-          ) : null}
-        </div>
-      </div>
 
       <div className="flex items-center gap-3 pt-2">
         <Button type="submit" disabled={pending}>

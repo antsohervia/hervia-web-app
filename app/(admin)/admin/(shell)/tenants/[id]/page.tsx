@@ -99,7 +99,6 @@ export default async function TenantDetailPage({ params }: Props) {
           </CardHeader>
           <CardContent className="text-sm space-y-3">
             <Row label="Sous-domaine" value={tenant.subdomain} />
-            <Row label="Pays" value={tenant.country} />
             <Row label="Devise" value={tenant.default_currency} />
             <Row label="Fuseau horaire" value={tenant.timezone} />
             <Row
