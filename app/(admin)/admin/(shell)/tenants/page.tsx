@@ -5,6 +5,7 @@ import { listTenants } from "@/lib/tenants/repo";
 import { TenantsTable } from "./_components/tenants-table";
 import { TenantsFilters } from "./_components/tenants-filters";
 import { PaginationBar } from "./_components/pagination-bar";
+import { getViewerDayRange } from "@/lib/datetime/server";
 
 export const dynamic = "force-dynamic";
 
@@ -39,11 +40,12 @@ export default async function TenantsListPage({ searchParams }: Props) {
       ? sp.status
       : ("all" as const);
 
+  const range = await getViewerDayRange(sp.from, sp.to);
   const { rows, total, pageSize } = await listTenants({
     q: sp.q,
     status,
-    from: sp.from,
-    to: sp.to,
+    from: range.from,
+    to: range.to,
     sort,
     order,
     page,

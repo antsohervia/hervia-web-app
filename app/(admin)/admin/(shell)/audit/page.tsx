@@ -17,6 +17,7 @@ import {
 } from "@/lib/audit/repo";
 import { AuditFilters } from "./_components/audit-filters";
 import { AuditRow } from "./_components/audit-row";
+import { getViewerDayRange } from "@/lib/datetime/server";
 
 export const dynamic = "force-dynamic";
 
@@ -32,16 +33,10 @@ type Props = {
   }>;
 };
 
-function toIsoStart(d?: string): string | undefined {
-  return d ? new Date(`${d}T00:00:00`).toISOString() : undefined;
-}
-function toIsoEnd(d?: string): string | undefined {
-  return d ? new Date(`${d}T23:59:59.999`).toISOString() : undefined;
-}
-
 export default async function AuditPage({ searchParams }: Props) {
   await requirePlatformAdmin();
   const sp = await searchParams;
+  const range = await getViewerDayRange(sp.from, sp.to);
   const page = sp.page ? Math.max(1, parseInt(sp.page, 10)) : 1;
 
   const [{ rows, total, pageSize }, actions, tenants] = await Promise.all([
@@ -50,8 +45,8 @@ export default async function AuditPage({ searchParams }: Props) {
       action: sp.action,
       tenantId: sp.tenantId,
       actorEmail: sp.actorEmail,
-      dateFrom: toIsoStart(sp.from),
-      dateTo: toIsoEnd(sp.to),
+      dateFrom: range.from,
+      dateTo: range.to,
       page,
       pageSize: AUDIT_DEFAULT_PAGE_SIZE,
     }),

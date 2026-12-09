@@ -3,29 +3,24 @@ import { stringify } from "csv-stringify/sync";
 import { requirePlatformAdmin } from "@/lib/auth/dal";
 import { fetchAuditLogsForExport } from "@/lib/audit/repo";
 import { logAudit } from "@/lib/audit/log";
+import { getViewerDayRange } from "@/lib/datetime/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function toIsoStart(d: string | null): string | undefined {
-  return d ? new Date(`${d}T00:00:00`).toISOString() : undefined;
-}
-function toIsoEnd(d: string | null): string | undefined {
-  return d ? new Date(`${d}T23:59:59.999`).toISOString() : undefined;
-}
 
 export async function GET(req: NextRequest) {
   const session = await requirePlatformAdmin();
   const sp = req.nextUrl.searchParams;
   const format = sp.get("format") === "json" ? "json" : "csv";
+  const range = await getViewerDayRange(sp.get("from"), sp.get("to"));
 
   const filters = {
     q: sp.get("q") ?? undefined,
     action: sp.get("action") ?? undefined,
     tenantId: sp.get("tenantId") ?? undefined,
     actorEmail: sp.get("actorEmail") ?? undefined,
-    dateFrom: toIsoStart(sp.get("from")),
-    dateTo: toIsoEnd(sp.get("to")),
+    dateFrom: range.from,
+    dateTo: range.to,
   };
 
   try {
