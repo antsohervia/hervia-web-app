@@ -46,7 +46,7 @@ export default function TermsPage() {
         <p>
           L&apos;accès au Service nécessite la création d&apos;un compte. L&apos;utilisateur
           peut s&apos;inscrire par email/mot de passe ou via un fournisseur d&apos;identité
-          tiers (Google, Facebook, etc.) lorsque cette option est disponible.
+          tiers (Google, etc.) lorsque cette option est disponible.
         </p>
         <p>
           L&apos;utilisateur s&apos;engage à fournir des informations exactes, à maintenir

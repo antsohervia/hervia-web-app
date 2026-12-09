@@ -3,7 +3,7 @@
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { getTenantBySubdomain } from "@/lib/tenants/repo";
-import { buildTenantAuthCallbackUrl } from "@/lib/auth/callback-url";
+import { touchClientLastLogin } from "@/lib/clients/repo";
 import {
   ClientSignupSchema,
   ClientPhoneSignupSchema,
@@ -13,6 +13,18 @@ import {
   type ClientPhoneActivateState,
 } from "@/lib/validations/client-auth";
 
+/**
+ * Auto-inscription par email : le compte est ouvert et connecté tout de suite,
+ * sans lien de confirmation.
+ *
+ * L'email est donc marqué confirmé côté Auth (sinon la connexion par mot de
+ * passe serait refusée), et c'est `clients.email_verified = false` qui garde
+ * la trace qu'il n'a jamais été prouvé — affiché au client et au transitaire.
+ *
+ * Si l'email est déjà connu de la plateforme (client d'un autre transitaire),
+ * on ne crée pas de second compte : le mot de passe saisi doit être celui du
+ * compte existant, qui est alors rattaché à cet espace.
+ */
 export async function clientSignupAction(
   _prev: ClientSignupState | undefined,
   formData: FormData,
@@ -23,7 +35,6 @@ export async function clientSignupAction(
     email: formData.get("email"),
     password: formData.get("password"),
     confirm: formData.get("confirm"),
-    role: formData.get("role"),
     phone: formData.get("phone"),
     company: formData.get("company"),
     cgu: formData.get("cgu"),
@@ -43,71 +54,173 @@ export async function clientSignupAction(
 
   const admin = createSupabaseAdmin();
 
-  // Unicité de l'email pour ce tenant (US-C1.3)
+  // Unicité de l'email pour ce tenant (US-C1.3). Une fiche
+  // `pending_activation` (ancien parcours par lien) est remplacée.
   const { data: existing } = await admin
     .from("clients")
     .select("id, status")
     .eq("tenant_id", tenant.id)
     .ilike("email", data.email)
     .maybeSingle();
-
-  // Si un compte `pending_activation` existe depuis > 24h : on le purge et on
-  // recrée. Sinon : retour générique (pas de fuite d'existence). Le client
-  // existant reçoit un email d'information côté Supabase si configuré.
   if (existing) {
-    if (existing.status === "pending_activation") {
-      const { data: row } = await admin
-        .from("clients")
-        .select("created_at")
-        .eq("id", existing.id)
-        .maybeSingle();
-      const createdAt = row?.created_at
-        ? new Date(row.created_at as string)
-        : null;
-      const expired =
-        createdAt && Date.now() - createdAt.getTime() > 24 * 3600 * 1000;
-      if (expired) {
-        await admin.from("clients").delete().eq("id", existing.id);
-      } else {
-        return { ok: true };
-      }
-    } else {
-      return { ok: true };
+    if (existing.status !== "pending_activation") {
+      return {
+        errors: {
+          email: [
+            "Un compte existe déjà avec cet email dans cet espace. Connectez-vous.",
+          ],
+        },
+      };
     }
+    await admin.from("clients").delete().eq("id", existing.id);
+  }
+
+  // Le numéro est unique par tenant (`clients_tenant_phone_uniq`) : sans ce
+  // contrôle, l'insertion de la fiche échouerait après la création du compte
+  // Auth, laissant un utilisateur sans fiche client.
+  const { data: phoneTaken } = await admin
+    .from("clients")
+    .select("id")
+    .eq("tenant_id", tenant.id)
+    .eq("phone", data.phone)
+    .maybeSingle();
+  if (phoneTaken) {
+    return {
+      errors: {
+        phone: ["Ce numéro est déjà associé à un compte de cet espace."],
+      },
+    };
+  }
+
+  const { data: existingUserId, error: lookupError } = await admin.rpc(
+    "get_user_id_by_email",
+    { p_email: data.email },
+  );
+  if (lookupError) {
+    console.error("[client-signup] get_user_id_by_email", {
+      error: lookupError.message,
+    });
+    return {
+      errors: { _form: ["Service indisponible. Réessayez plus tard."] },
+    };
   }
 
   const supabase = await createSupabaseServer();
-  const redirectTo = buildTenantAuthCallbackUrl(subdomain, "/");
+  let userId: string;
+  let createdUser = false;
 
-  const { data: signup, error: signupErr } = await supabase.auth.signUp({
-    email: data.email,
-    password: data.password,
-    options: {
-      emailRedirectTo: redirectTo,
-      data: {
-        full_name: data.fullName,
-        tenant_subdomain: subdomain,
-        role: data.role,
-      },
-    },
-  });
-  if (signupErr || !signup.user) {
-    // Cas typique : email déjà utilisé sur la plateforme (autre tenant).
-    // On reste générique côté UI.
-    return { ok: true };
+  if (existingUserId) {
+    // Compte déjà connu : le mot de passe doit être le sien. GoTrue vérifie
+    // le mot de passe AVANT la confirmation de l'email : `email_not_confirmed`
+    // signifie donc mot de passe correct sur un compte jamais confirmé (ancien
+    // parcours par lien), qu'on confirme puisque le lien n'existe plus.
+    let { error: pwdErr } = await supabase.auth.signInWithPassword({
+      email: data.email,
+      password: data.password,
+    });
+    if (pwdErr?.code === "email_not_confirmed") {
+      await admin.auth.admin.updateUserById(existingUserId as string, {
+        email_confirm: true,
+      });
+      ({ error: pwdErr } = await supabase.auth.signInWithPassword({
+        email: data.email,
+        password: data.password,
+      }));
+    }
+    if (pwdErr) {
+      return {
+        errors: {
+          password: [
+            "Cet email est déjà utilisé sur la plateforme : saisissez le mot de passe de ce compte pour le rattacher à cet espace.",
+          ],
+        },
+      };
+    }
+
+    const { data: member } = await admin
+      .from("tenant_members")
+      .select("user_id")
+      .eq("tenant_id", tenant.id)
+      .eq("user_id", existingUserId as string)
+      .maybeSingle();
+    if (member) {
+      await supabase.auth.signOut();
+      return {
+        errors: {
+          _form: [
+            "Ce compte appartient à l'équipe de l'espace. Connectez-vous via /admin/login.",
+          ],
+        },
+      };
+    }
+    userId = existingUserId as string;
+  } else {
+    const { data: created, error: createErr } =
+      await admin.auth.admin.createUser({
+        email: data.email,
+        password: data.password,
+        // Pas de lien de confirmation : le compte doit pouvoir se connecter
+        // immédiatement. La non-vérification est portée par la fiche client.
+        email_confirm: true,
+        user_metadata: {
+          full_name: data.fullName,
+          tenant_subdomain: subdomain,
+        },
+      });
+    if (createErr || !created.user) {
+      console.error("[client-signup] createUser", {
+        error: createErr?.message,
+      });
+      return {
+        errors: { _form: ["Inscription impossible. Réessayez plus tard."] },
+      };
+    }
+    userId = created.user.id;
+    createdUser = true;
   }
 
-  await admin.from("clients").insert({
-    tenant_id: tenant.id,
-    user_id: signup.user.id,
-    full_name: data.fullName,
-    email: data.email,
-    phone: data.phone,
-    status: "pending_activation",
-    email_notifications_enabled: true,
-  });
+  const { data: client, error: insertErr } = await admin
+    .from("clients")
+    .insert({
+      tenant_id: tenant.id,
+      user_id: userId,
+      full_name: data.fullName,
+      email: data.email,
+      phone: data.phone,
+      status: "active",
+      email_verified: false,
+      email_notifications_enabled: true,
+    })
+    .select("id")
+    .single();
+  if (insertErr || !client) {
+    console.error("[client-signup] insert client", {
+      error: insertErr?.message,
+    });
+    await supabase.auth.signOut();
+    // Pas de compte Auth orphelin quand c'est nous qui venons de le créer.
+    if (createdUser) await admin.auth.admin.deleteUser(userId);
+    return {
+      errors: { _form: ["Inscription impossible. Réessayez plus tard."] },
+    };
+  }
 
-  return { ok: true };
+  if (createdUser) {
+    const { error: loginErr } = await supabase.auth.signInWithPassword({
+      email: data.email,
+      password: data.password,
+    });
+    if (loginErr) {
+      // Le compte existe bien : le client pourra se connecter normalement.
+      console.error("[client-signup] signInWithPassword", {
+        error: loginErr.message,
+      });
+      return { redirectTo: "/login" };
+    }
+  }
+
+  await touchClientLastLogin(client.id as string);
+  return { redirectTo: "/" };
 }
 
 /**
@@ -132,7 +245,6 @@ export async function clientPhoneSignupAction(
     fullName: formData.get("fullName"),
     phone: formData.get("phone"),
     email: formData.get("email") ?? undefined,
-    role: formData.get("role"),
     company: formData.get("company"),
     cgu: formData.get("cgu"),
   });
@@ -219,7 +331,6 @@ export async function clientPhoneSignupAction(
       data: {
         full_name: data.fullName,
         tenant_subdomain: subdomain,
-        role: data.role,
       },
     },
   });

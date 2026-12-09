@@ -53,6 +53,11 @@ export function ClientsTable({
                   {c.email ?? "—"}
                   {c.phone ? ` · ${c.phone}` : ""}
                 </p>
+                {c.email && !c.email_verified ? (
+                  <Badge variant="warning" className="text-xs font-normal">
+                    {t("emailUnverified")}
+                  </Badge>
+                ) : null}
                 <p className="text-xs text-muted-foreground">
                   {t("columns.parcels")}: {c.parcel_count} ·{" "}
                   {dateFmt.format(new Date(c.created_at))}
@@ -98,7 +103,16 @@ export function ClientsTable({
             {clients.map((c) => (
               <TableRow key={c.id}>
                 <TableCell className="font-medium">{c.full_name}</TableCell>
-                <TableCell>{c.email ?? "—"}</TableCell>
+                <TableCell>
+                  <div className="flex flex-col items-start gap-1">
+                    <span>{c.email ?? "—"}</span>
+                    {c.email && !c.email_verified ? (
+                      <Badge variant="warning" className="text-xs font-normal">
+                        {t("emailUnverified")}
+                      </Badge>
+                    ) : null}
+                  </div>
+                </TableCell>
                 <TableCell>{c.phone ?? "—"}</TableCell>
                 <TableCell>
                   <Badge variant={STATUS_VARIANT[c.status]}>

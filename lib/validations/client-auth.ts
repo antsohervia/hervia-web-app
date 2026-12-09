@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { PhoneSchema, OptionalPhoneSchema } from "@/lib/validations/phone";
+import { PhoneSchema } from "@/lib/validations/phone";
 import { normalizePhone } from "@/lib/sms/phone";
 
 const passwordRule = z
@@ -60,10 +60,9 @@ export const ClientSignupSchema = z
     email: z.string().trim().email("Email invalide"),
     password: passwordRule,
     confirm: z.string(),
-    role: z.enum(["importer", "exporter"]),
     // Normalisé en E.164 : c'est ce qui rend `clients.phone` cohérent avec
     // l'index unique par tenant et avec la recherche par numéro.
-    phone: OptionalPhoneSchema,
+    phone: PhoneSchema,
     company: z
       .string()
       .trim()
@@ -86,7 +85,6 @@ export type ClientSignupState = {
       | "email"
       | "password"
       | "confirm"
-      | "role"
       | "phone"
       | "company"
       | "cgu"
@@ -94,7 +92,8 @@ export type ClientSignupState = {
       string[]
     >
   >;
-  ok?: boolean;
+  /** Compte créé et connecté : destination de la redirection. */
+  redirectTo?: string;
 };
 
 /**
@@ -121,7 +120,6 @@ export const ClientPhoneSignupSchema = z.object({
     .union([z.literal(""), z.string().trim().email("Email invalide")])
     .optional()
     .transform((v) => (v ? v : null)),
-  role: z.enum(["importer", "exporter"]),
   company: z
     .string()
     .trim()
@@ -140,7 +138,6 @@ export type ClientPhoneSignupState = {
       | "fullName"
       | "phone"
       | "email"
-      | "role"
       | "company"
       | "cgu"
       | "_form",

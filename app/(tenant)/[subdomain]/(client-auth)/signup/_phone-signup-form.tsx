@@ -207,24 +207,6 @@ export function ClientPhoneSignupForm({
         ) : null}
       </div>
 
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">
-          Vous êtes <span className="text-destructive">*</span>
-        </legend>
-        <div className="flex flex-col gap-2 sm:flex-row sm:gap-6">
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="radio" name="role" value="importer" defaultChecked />
-            Importateur
-          </label>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="radio" name="role" value="exporter" />
-            Exportateur
-          </label>
-        </div>
-        {state?.errors?.role?.[0] ? (
-          <p className="text-xs text-destructive">{state.errors.role[0]}</p>
-        ) : null}
-      </fieldset>
 
       <div className="space-y-2">
         <Label htmlFor="p-email">Email (facultatif)</Label>

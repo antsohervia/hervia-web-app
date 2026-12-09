@@ -26,7 +26,7 @@ export function SetupForm({ subdomain }: { subdomain: string }) {
     }
   }, [state?.redirectTo]);
 
-  async function handleSocialLogin(provider: "facebook" | "apple" | "google") {
+  async function handleSocialLogin(provider: "apple" | "google") {
     setOauthError(null);
     setOauthPending(true);
     const supabase = createSupabaseBrowser();
@@ -57,16 +57,6 @@ export function SetupForm({ subdomain }: { subdomain: string }) {
           onClick={() => handleSocialLogin("google")}
         >
           Continuer avec Google
-        </Button>
-
-        <Button
-          type="button"
-          className="w-full"
-          variant="outline"
-          disabled={oauthPending}
-          onClick={() => handleSocialLogin("facebook")}
-        >
-          Continuer avec Facebook
         </Button>
 
         <Button

@@ -19,7 +19,7 @@ export default function AppDetailsPage() {
         <p>
           Cette page décrit l&apos;application HERVIA, son fonctionnement et les
           informations que nous demandons aux fournisseurs d&apos;identité tiers
-          (Google, Facebook, etc.) lorsque vous choisissez de vous connecter avec
+          (Google, etc.) lorsque vous choisissez de vous connecter avec
           eux. Elle fait également office de mentions légales de l&apos;éditeur.
         </p>
       }
@@ -52,7 +52,7 @@ export default function AppDetailsPage() {
         <h2>3. Connexion via un fournisseur tiers (OAuth)</h2>
         <p>
           Pour faciliter la création de compte, HERVIA propose la connexion via
-          des fournisseurs d&apos;identité tiers (Google, Facebook, etc.). Cette
+          des fournisseurs d&apos;identité tiers (Google, etc.). Cette
           fonctionnalité est facultative&nbsp;: vous pouvez toujours créer un
           compte avec un email et un mot de passe classique.
         </p>

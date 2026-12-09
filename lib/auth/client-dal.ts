@@ -13,6 +13,8 @@ export type ClientSession = {
   clientId: string;
   fullName: string;
   emailNotificationsEnabled: boolean;
+  /** false = email saisi à l'auto-inscription, jamais vérifié par lien. */
+  emailVerified: boolean;
 };
 
 /**
@@ -57,7 +59,7 @@ export async function requireClientSession(
 
   const { data: client } = await admin
     .from("clients")
-    .select("id, full_name, status, email_notifications_enabled")
+    .select("id, full_name, status, email_notifications_enabled, email_verified")
     .eq("tenant_id", tenant.id)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -83,5 +85,6 @@ export async function requireClientSession(
     clientId: client.id as string,
     fullName: client.full_name as string,
     emailNotificationsEnabled: client.email_notifications_enabled as boolean,
+    emailVerified: client.email_verified !== false,
   };
 }

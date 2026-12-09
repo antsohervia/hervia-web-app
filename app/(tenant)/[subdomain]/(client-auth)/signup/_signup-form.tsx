@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  clientSignupAction,
-} from "./_actions";
+import { clientSignupAction } from "./_actions";
 import type { ClientSignupState } from "@/lib/validations/client-auth";
 
 export function ClientSignupForm({
@@ -24,26 +22,11 @@ export function ClientSignupForm({
     FormData
   >(clientSignupAction, {});
 
-  if (state?.ok) {
-    return (
-      <div className="space-y-4">
-        <Alert>
-          <AlertDescription>
-            Si cette adresse n&apos;est pas déjà inscrite, vous recevrez un
-            email d&apos;activation dans quelques instants. Vérifiez votre
-            boîte mail (et vos spams) pour finaliser la création de votre
-            compte.
-          </AlertDescription>
-        </Alert>
-        <Link
-          href="/login"
-          className="text-sm underline-offset-4 hover:underline"
-        >
-          Retour à la connexion
-        </Link>
-      </div>
-    );
-  }
+  // Compte ouvert et connecté dès l'inscription : navigation complète pour
+  // que le layout de l'espace client relise la session fraîche.
+  useEffect(() => {
+    if (state?.redirectTo) window.location.href = state.redirectTo;
+  }, [state?.redirectTo]);
 
   return (
     <form
@@ -129,41 +112,24 @@ export function ClientSignupForm({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label>
-          Vous êtes <span className="text-destructive">*</span>
-        </Label>
-        <div className="flex gap-3">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="role"
-              value="importer"
-              required
-              defaultChecked
-            />
-            Importateur
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="radio" name="role" value="exporter" />
-            Exportateur
-          </label>
-        </div>
-        {state?.errors?.role?.[0] ? (
-          <p className="text-xs text-destructive">{state.errors.role[0]}</p>
-        ) : null}
-      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="phone">Téléphone</Label>
+          <Label htmlFor="phone">
+            Téléphone <span className="text-destructive">*</span>
+          </Label>
           <Input
             id="phone"
             name="phone"
             type="tel"
+            inputMode="tel"
             autoComplete="tel"
             placeholder="+261 34 00 000 00"
+            required
           />
+          {state?.errors?.phone?.[0] ? (
+            <p className="text-xs text-destructive">{state.errors.phone[0]}</p>
+          ) : null}
         </div>
         <div className="space-y-2">
           <Label htmlFor="company">Société</Label>
@@ -182,7 +148,17 @@ export function ClientSignupForm({
         <p className="text-xs text-destructive">{state.errors.cgu[0]}</p>
       ) : null}
 
-      <Button type="submit" disabled={pending} className="w-full">
+      <p className="text-xs text-muted-foreground">
+        Votre compte est ouvert immédiatement. Votre adresse email ne sera pas
+        vérifiée : assurez-vous qu&apos;elle est correcte pour recevoir les
+        notifications de suivi.
+      </p>
+
+      <Button
+        type="submit"
+        disabled={pending || Boolean(state?.redirectTo)}
+        className="w-full"
+      >
         {pending ? "Création…" : "Créer mon compte"}
       </Button>
 

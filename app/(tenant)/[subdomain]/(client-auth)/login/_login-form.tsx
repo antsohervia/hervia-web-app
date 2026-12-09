@@ -18,7 +18,7 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Votre compte n'est pas encore activé. Vérifiez votre boîte mail.",
   callback: "Lien expiré ou invalide. Veuillez réessayer.",
   oauth:
-    "La connexion via le réseau social a échoué. Assurez-vous que votre compte Facebook possède une adresse e-mail, puis réessayez.",
+    "La connexion via le réseau social a échoué. Veuillez réessayer.",
 };
 
 export function ClientLoginForm({
@@ -41,7 +41,7 @@ export function ClientLoginForm({
     }
   }, [state?.redirectTo]);
 
-  async function handleOAuthLogin(provider: "google" | "facebook") {
+  async function handleOAuthLogin(provider: "google") {
     setOauthError(null);
     setOauthPending(true);
     const supabase = createSupabaseBrowser();
@@ -50,7 +50,6 @@ export function ClientLoginForm({
       provider,
       options: {
         redirectTo: `${origin}/auth/callback?next=/`,
-        ...(provider === "facebook" && { scopes: "email" }),
       },
     });
     if (error) {
@@ -77,16 +76,6 @@ export function ClientLoginForm({
         Continuer avec Google
       </Button>
 
-      <Button
-        type="button"
-        variant="outline"
-        className="w-full"
-        disabled={oauthPending || pending}
-        onClick={() => handleOAuthLogin("facebook")}
-      >
-        Continuer avec Facebook
-      </Button>
-
       <div className="relative">
         <div className="absolute inset-0 flex items-center">
           <span className="w-full border-t" />
@@ -104,17 +93,16 @@ export function ClientLoginForm({
           </Alert>
         ) : null}
 
-        {/* `autoComplete="username"` et non `email` : le champ accepte les
-            deux formes, et c'est la valeur attendue par les gestionnaires de
-            mots de passe pour un identifiant mixte. */}
+        {/* Le champ garde le nom `identifier` : l'action accepte aussi un
+            numéro, réservé à la future connexion par téléphone. */}
         <div className="space-y-2">
-          <Label htmlFor="identifier">Email ou téléphone</Label>
+          <Label htmlFor="identifier">Email</Label>
           <Input
             id="identifier"
             name="identifier"
-            type="text"
-            autoComplete="username"
-            placeholder="vous@exemple.mg ou 034 00 000 00"
+            type="email"
+            autoComplete="email"
+            placeholder="vous@exemple.mg"
             className="h-11"
             required
           />
@@ -155,11 +143,6 @@ export function ClientLoginForm({
           {pending ? "Connexion…" : "Se connecter"}
         </Button>
       </form>
-
-      <p className="text-xs text-muted-foreground">
-        Pour vous connecter avec votre numéro, celui-ci doit avoir été vérifié
-        par SMS (à l&apos;inscription, ou depuis vos réglages).
-      </p>
 
       <p className="text-center text-sm text-muted-foreground">
         Pas encore de compte ?{" "}
