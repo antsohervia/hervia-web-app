@@ -141,6 +141,7 @@ export default async function ParcelDetailPage({ params }: Props) {
             <EditParcelCard
               subdomain={subdomain}
               parcelId={parcel.id}
+              currency={session.tenant.default_currency}
               transportModes={transportModes}
               initial={{
                 transport_mode_id: parcel.transport_mode_id,

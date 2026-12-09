@@ -50,6 +50,7 @@ export default async function NewParcelPage({ params }: Props) {
 
       <CreateParcelForm
         subdomain={subdomain}
+        currency={session.tenant.default_currency}
         initialStatusId={initial?.id ?? null}
         statuses={statuses
           .filter((s) => s.code !== "pending_client_response")

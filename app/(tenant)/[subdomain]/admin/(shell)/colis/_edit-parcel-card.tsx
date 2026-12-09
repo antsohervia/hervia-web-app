@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { UpdateParcelState } from "@/lib/validations/parcel";
 import { updateParcelAction } from "./_actions";
+import { MoneyInput } from "@/components/ui/money-input";
 import { ZonedDateInput } from "@/components/datetime/zoned-date-input";
 
 type TransportModeOpt = { id: string; label: string };
@@ -23,6 +24,7 @@ type TransportModeOpt = { id: string; label: string };
 type Props = {
   subdomain: string;
   parcelId: string;
+  currency: string;
   transportModes: TransportModeOpt[];
   initial: {
     transport_mode_id: string | null;
@@ -42,6 +44,7 @@ function toDateInput(iso: string | null): string {
 export function EditParcelCard({
   subdomain,
   parcelId,
+  currency,
   transportModes,
   initial,
 }: Props) {
@@ -197,13 +200,13 @@ export function EditParcelCard({
               </div>
               <div className="space-y-2">
                 <Label htmlFor="estimatedPrice">Estimation de prix</Label>
-                <Input
+                <MoneyInput
                   id="estimatedPrice"
                   name="estimatedPrice"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  defaultValue={initial.estimated_price ?? ""}
+                  currency={currency}
+                  placeholder="0"
+                  defaultValue={initial.estimated_price}
+                  aria-invalid={errors?.estimatedPrice ? true : undefined}
                 />
                 {errors?.estimatedPrice?.[0] ? (
                   <p className="text-xs text-destructive">

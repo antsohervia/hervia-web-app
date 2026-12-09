@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { CreateParcelState } from "@/lib/validations/parcel";
 import { createParcelAction } from "./_actions";
+import { MoneyInput } from "@/components/ui/money-input";
 import { ZonedDateInput } from "@/components/datetime/zoned-date-input";
 
 type StatusOpt = {
@@ -22,6 +23,7 @@ type TransportModeOpt = { id: string; label: string };
 
 type Props = {
   subdomain: string;
+  currency: string;
   initialStatusId: string | null;
   statuses: StatusOpt[];
   transportModes: TransportModeOpt[];
@@ -29,6 +31,7 @@ type Props = {
 
 export function CreateParcelForm({
   subdomain,
+  currency,
   initialStatusId,
   statuses,
   transportModes,
@@ -169,12 +172,12 @@ export function CreateParcelForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="estimatedPrice">{t("estimatedPrice")}</Label>
-          <Input
+          <MoneyInput
             id="estimatedPrice"
             name="estimatedPrice"
-            type="number"
-            step="0.01"
-            min="0"
+            currency={currency}
+            placeholder="0"
+            aria-invalid={state?.errors?.estimatedPrice ? true : undefined}
           />
           <p className="text-xs text-muted-foreground">{t("priceNote")}</p>
           {state?.errors?.estimatedPrice?.[0] ? (
