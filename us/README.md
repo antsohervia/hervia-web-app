@@ -91,7 +91,7 @@ user-stories/
 | C4.1 | Email changement de statut | Must | 🟡 OK sauf réactivation depuis réglages |
 | C4.2 | Notifications in-app | Should | 🟡 OK sauf rétention 90j + colis supprimé |
 
-> **Fonctionnalités hors périmètre US initial déjà livrées** : OAuth Google/Facebook (admin + client), PWA (manifeste dynamique par tenant, installateur), pages légales publiques (CGU, confidentialité, suppression de données), gestion des membres internes du tenant (invitations), modes de transport, traductions i18n (EN/FR/ZH) + auto-traduction, landing marketing Hervia, scan de colis, refresh temps réel (Supabase Realtime) sur les listes admin et client.
+> **Fonctionnalités hors périmètre US initial déjà livrées** : OAuth Google (admin + client), PWA (manifeste dynamique par tenant, installateur), pages légales publiques (CGU, confidentialité, suppression de données), gestion des membres internes du tenant (invitations), modes de transport, traductions i18n (EN/FR/ZH) + auto-traduction, landing marketing Hervia, scan de colis, refresh temps réel (Supabase Realtime) sur les listes admin et client.
 
 ---
 

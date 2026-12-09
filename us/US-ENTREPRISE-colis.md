@@ -67,9 +67,11 @@ Dès l'activation de son espace, le transitaire dispose d'une liste de statuts p
 
 ### Règles métier
 
-- Un statut a un **type** parmi : `initial` (premier statut d'un colis), `intermédiaire`, `final` (colis considéré comme livré/clôturé)
-- Il ne peut y avoir qu'un seul statut de type `initial` et un ou plusieurs statuts de type `final`
+- Un statut a un **type** parmi : `intermédiaire` (colis en cours de traitement) ou `final` (colis considéré comme livré/clôturé)
+- Un tenant peut définir un ou plusieurs statuts de chaque type ; le statut proposé à la création d'un colis est le premier statut (non système) dans l'ordre défini
 - Les statuts de type `final` ne peuvent pas être suivis d'autres statuts dans le workflow
+- Seuls les colis en statut `final` peuvent être archivés (pas de suppression). L'archivage est **définitif** : le colis n'est plus traitable (ni modification, ni changement de statut, ni scan, ni rattachement par un client) mais reste consultable en lecture seule avec tout son historique, côté admin comme côté client (parmi les colis terminés).
+- Un colis archivé est **détaché** de son statut et de son mode de transport (libellés conservés en instantané) : un statut ou un mode qui n'est plus porté que par des colis archivés peut donc être supprimé. L'historique des transitions garde ses libellés même si le statut est supprimé.
 - Les libellés de statuts sont visibles des clients finaux — ils doivent être en langage client (pas de jargon interne)
 
 ### Cas limites

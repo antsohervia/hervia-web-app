@@ -25,7 +25,7 @@ L'expérience d'authentification doit être simple, rassurante, et porter la mar
 ## US-C1.1 — Se connecter à son espace client
 
 **Priorité :** Must Have  
-**Statut :** 🟡 Partiel — connexion email/mdp + OAuth Google/Facebook opérationnels ; il manque le blocage anti-bruteforce applicatif.
+**Statut :** 🟡 Partiel — connexion email/mdp + OAuth Google opérationnel (Facebook retiré) ; il manque le blocage anti-bruteforce applicatif.
 
 ### User story
 > En tant que client, je veux me connecter à mon espace personnel via l'adresse de mon transitaire avec mon email et mon mot de passe, afin d'accéder de manière sécurisée à mes informations de suivi.
@@ -43,7 +43,7 @@ La page de connexion est le premier contact visuel du client avec la plateforme.
 - [x] Une case "Se souvenir de moi" permet de maintenir la session 30 jours (sans cette case : session expire après fermeture du navigateur)
 - [x] La page est responsive et utilisable sur mobile (écran 320px minimum)
 - [x] La connexion fonctionne sur les navigateurs modernes : Chrome, Firefox, Safari, Edge (2 dernières versions majeures)
-- [x] _(bonus, hors critères initiaux)_ Connexion via OAuth Google et Facebook avec auto-inscription du client
+- [x] _(bonus, hors critères initiaux)_ Connexion via OAuth Google avec auto-inscription du client
 
 ### Règles métier
 
@@ -115,32 +115,31 @@ Que le client ait choisi son mot de passe lors de l'auto-inscription (US-C1.3) o
 **Statut :** 🟡 Partiel — auto-inscription + activation email + auto-connexion en place ; la notification du transitaire à l'activation reste à faire.
 
 ### User story
-> En tant qu'importateur ou exportateur, je veux pouvoir créer moi-même mon compte client depuis le sous-domaine de mon transitaire et y accéder immédiatement après activation par email, afin de ne pas dépendre du transitaire pour démarrer le suivi de mes marchandises.
+> En tant qu'importateur ou exportateur, je veux pouvoir créer moi-même mon compte client depuis le sous-domaine de mon transitaire et y accéder immédiatement, afin de ne pas dépendre du transitaire pour démarrer le suivi de mes marchandises.
 
 ### Contexte
-Pour fluidifier l'enrôlement, le client peut s'inscrire de manière autonome depuis la page de connexion du sous-domaine de son transitaire. Une fois le formulaire soumis, un email d'activation lui est envoyé. Dès qu'il clique sur le lien d'activation, son compte est actif et il accède directement à son espace client (auto-connexion). Cela évite la friction d'un appel ou email au transitaire pour obtenir un accès, tout en préservant la sécurité par la vérification de l'adresse email.
+Pour fluidifier l'enrôlement, le client peut s'inscrire de manière autonome depuis la page de connexion du sous-domaine de son transitaire. Dès la soumission du formulaire, son compte est actif et il accède directement à son espace client (auto-connexion), sans lien d'activation. Cela évite la friction d'un appel ou email au transitaire pour obtenir un accès. En contrepartie, l'adresse email n'est pas vérifiée : c'est signalé au client (réglages) et au transitaire (liste des clients).
 
 ### Critères d'acceptation
 
 - [x] Un lien "Créer un compte" est disponible depuis la page de connexion (`[sous-domaine].trackapp.com/login`) et redirige vers `[sous-domaine].trackapp.com/signup`
 - [x] La page d'inscription affiche le logo, les couleurs et le nom du transitaire (marque blanche)
-- [x] Le formulaire demande : prénom + nom (ou raison sociale), adresse email, mot de passe + confirmation, rôle (importateur / exportateur), case "j'accepte les CGU"
-- [x] Champs optionnels : numéro de téléphone (international), nom de la société
+- [x] Le formulaire demande : prénom + nom (ou raison sociale), adresse email, numéro de téléphone, mot de passe + confirmation, case "j'accepte les CGU"
+- [x] Champ optionnel : nom de la société
 - [x] Le mot de passe choisi doit respecter : minimum 8 caractères, au moins 1 chiffre, au moins 1 lettre (mêmes règles que US-C1.2)
 - [x] L'email est vérifié pour l'unicité dans le tenant (un email ne peut pas déjà être associé à un client du même transitaire)
-- [x] À la soumission du formulaire, le compte est créé en statut `pending_activation` (non connectable)
-- [x] Un email d'activation est envoyé dans les 2 minutes, avec le logo et le nom du transitaire, et un lien d'activation unique valable 24 heures
-- [x] Au clic sur le lien d'activation, le compte passe en statut `active`, le client est automatiquement connecté et redirigé vers son tableau de bord (espace client)
+- [x] À la soumission du formulaire, le compte est créé directement en statut `active`, le client est automatiquement connecté et redirigé vers son tableau de bord (espace client) — aucun email d'activation
+- [x] L'email n'est pas vérifié (`clients.email_verified = false`) : un avertissement l'indique dans les réglages du client et un badge « Email non vérifié » dans la liste des clients du transitaire
+- [x] Si l'email est déjà utilisé sur la plateforme (client d'un autre transitaire), le mot de passe saisi doit être celui du compte existant, qui est alors rattaché à cet espace
 - [ ] Une notification (in-app + email récapitulatif) est envoyée au transitaire pour qu'il puisse rapprocher le compte de ses dossiers _(❌ pas encore déclenchée à l'activation)_
 - [x] La page d'inscription est responsive et utilisable sur mobile (écran 320px minimum)
 
 ### Règles métier
 
 - L'inscription se fait toujours dans le contexte d'un tenant : un compte est lié à un transitaire ; un client qui veut accéder à plusieurs transitaires doit créer un compte sur chaque sous-domaine
-- Un compte non activé après 24 heures peut être recréé avec le même email — le compte précédent (`pending_activation`) est invalidé et remplacé
+- Une fiche `pending_activation` héritée de l'ancien parcours par lien est remplacée lors d'une nouvelle inscription avec le même email
 - Le compte créé par auto-inscription est marqué comme tel dans la fiche client côté transitaire (badge "Auto-inscrit") pour le distinguer des comptes créés manuellement (US-E3.2)
 - Aucun changement de mot de passe n'est forcé après activation : le client a déjà choisi son mot de passe à l'inscription
-- L'email d'activation porte la marque blanche du transitaire (logo, couleur, nom)
 - L'auto-inscription pourra être désactivée par le transitaire depuis son espace d'administration en V2 — par défaut, elle est activée pour tous les tenants
 
 ### Cas limites
