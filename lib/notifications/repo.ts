@@ -33,7 +33,7 @@ export async function loadNotificationContext(
       .maybeSingle(),
     admin
       .from("clients")
-      .select("id, full_name, email, user_id, status")
+      .select("id, full_name, email, user_id, status, timezone")
       .eq("id", notif.recipient_client_id)
       .maybeSingle(),
   ]);
@@ -54,6 +54,7 @@ export async function loadNotificationContext(
       email: (client.email as string | null) ?? null,
       user_id: (client.user_id as string | null) ?? null,
       status: client.status as string,
+      timezone: (client.timezone as string | null) ?? null,
     },
   };
 }

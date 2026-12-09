@@ -98,6 +98,7 @@ async function sendParcelStatusChanged(
     comment: data.comment,
     allStatuses,
     occurredAt: new Date(data.occurred_at),
+    timeZone: ctx.client.timezone,
     unsubscribeUrl,
     supportEmail: env.supportEmail,
   });

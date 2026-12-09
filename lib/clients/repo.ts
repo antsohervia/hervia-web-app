@@ -1,5 +1,6 @@
 import "server-only";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
+import { getViewerTimeZone } from "@/lib/datetime/server";
 import type { ParcelStatusType } from "@/lib/validations/parcel-status";
 import {
   effectiveStatus,
@@ -421,11 +422,20 @@ export async function setClientEmailPreference(
   if (error) throw new Error(error.message);
 }
 
+/**
+ * Met à jour `last_login_at` et mémorise le fuseau du navigateur (cookie
+ * `tz`) pour formater les heures dans les emails. Appelé uniquement dans un
+ * contexte de requête (server action / route handler).
+ */
 export async function touchClientLastLogin(clientId: string): Promise<void> {
   const admin = createSupabaseAdmin();
+  const timeZone = await getViewerTimeZone();
   await admin
     .from("clients")
-    .update({ last_login_at: new Date().toISOString() })
+    .update({
+      last_login_at: new Date().toISOString(),
+      ...(timeZone ? { timezone: timeZone } : {}),
+    })
     .eq("id", clientId);
 }
 

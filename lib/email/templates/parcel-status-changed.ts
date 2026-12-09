@@ -1,5 +1,6 @@
 import "server-only";
 import { isProduction, env } from "@/lib/env";
+import { isValidTimeZone } from "@/lib/datetime/config";
 
 export type StatusInfo = {
   label: string;
@@ -51,6 +52,8 @@ export function renderParcelStatusChangedEmail(input: {
   comment: string | null;
   allStatuses: StatusInfo[];
   occurredAt: Date;
+  /** Fuseau du destinataire (détecté à sa connexion) ; UTC si inconnu. */
+  timeZone: string | null;
   unsubscribeUrl: string;
   supportEmail: string | null;
 }): StatusChangeEmail {
@@ -59,11 +62,9 @@ export function renderParcelStatusChangedEmail(input: {
 
   const subject = `[${input.tenantName}] — Mise à jour de votre colis ${input.parcelReference}`;
 
-  const dateFmt = new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "long",
-    timeStyle: "short",
-  });
-  const occurred = dateFmt.format(input.occurredAt);
+  // L'email n'est pas lu dans un navigateur : on utilise le fuseau mémorisé
+  // du client et on l'indique explicitement (ex. « 17:30 UTC+3 »).
+  const occurred = formatEmailDate(input.occurredAt, input.timeZone);
 
   const logoBlock = input.tenantLogoUrl
     ? `<img src="${escape(input.tenantLogoUrl)}" alt="${escape(input.tenantName)}" style="max-height:48px;width:auto;display:block;margin:0 auto 12px auto;" />`
@@ -123,4 +124,19 @@ Voir le détail : ${parcelUrl}
 Se désinscrire des notifications : ${input.unsubscribeUrl}`;
 
   return { subject, html, text };
+}
+
+function formatEmailDate(date: Date, timeZone: string | null): string {
+  const tz = isValidTimeZone(timeZone) ? timeZone : "UTC";
+  const day = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: tz,
+    dateStyle: "long",
+  }).format(date);
+  const time = new Intl.DateTimeFormat("fr-FR", {
+    timeZone: tz,
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZoneName: "shortOffset",
+  }).format(date);
+  return `${day} à ${time.replace("GMT", "UTC")}`;
 }

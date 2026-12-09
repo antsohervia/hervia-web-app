@@ -41,6 +41,8 @@ export type NotificationContext = {
     email: string | null;
     user_id: string | null;
     status: string;
+    /** Fuseau IANA du navigateur (détecté à la connexion), null si inconnu. */
+    timezone: string | null;
   };
 };
 
