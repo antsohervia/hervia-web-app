@@ -339,9 +339,7 @@
       "client": "Client",
       "status": "Statut",
       "mode": "Mode",
-      "source": "Source",
-      "destination": "Destination",
-      "estimatedDelivery": "Livraison estimée"
+      "source": "Source"
     },
     "form": {
       "title": "Nouveau colis",
@@ -354,11 +352,8 @@
       "description": "Description de la marchandise",
       "weight": "Poids (kg)",
       "volume": "Volume (m³)",
-      "estimatedDelivery": "Livraison estimée",
       "estimatedPrice": "Estimation de prix",
       "priceNote": "Indicatif, non contractuel.",
-      "currency": "Devise",
-      "originDestination": "Origine / Destination",
       "create": "Créer le colis",
       "creating": "Création..."
     }

@@ -339,9 +339,7 @@
       "client": "Client",
       "status": "Status",
       "mode": "Mode",
-      "source": "Source",
-      "destination": "Destination",
-      "estimatedDelivery": "Estimated delivery"
+      "source": "Source"
     },
     "form": {
       "title": "New parcel",
@@ -354,11 +352,8 @@
       "description": "Goods description",
       "weight": "Weight (kg)",
       "volume": "Volume (m³)",
-      "estimatedDelivery": "Estimated delivery",
       "estimatedPrice": "Price estimate",
       "priceNote": "Indicative, non-contractual.",
-      "currency": "Currency",
-      "originDestination": "Origin / Destination",
       "create": "Create parcel",
       "creating": "Creating..."
     }

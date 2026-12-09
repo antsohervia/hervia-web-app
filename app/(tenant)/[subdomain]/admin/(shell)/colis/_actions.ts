@@ -78,11 +78,8 @@ export async function createParcelAction(
       weight_kg: data.weightKg,
       volume_m3: data.volumeM3,
       estimated_price: data.estimatedPrice,
-      currency: data.currency ?? session.tenant.default_currency,
-      origin_country: data.originCountry,
-      destination_country: data.destinationCountry,
+      currency: session.tenant.default_currency,
       shipped_at: new Date(data.shippedAt).toISOString(),
-      estimated_delivery_at: data.estimatedDeliveryAt,
     })
     .select("id")
     .single();
@@ -158,13 +155,9 @@ export async function updateParcelAction(
       weight_kg: data.weightKg,
       volume_m3: data.volumeM3,
       estimated_price: data.estimatedPrice,
-      currency: data.currency,
-      origin_country: data.originCountry,
-      destination_country: data.destinationCountry,
       shipped_at: data.shippedAt
         ? new Date(data.shippedAt).toISOString()
         : null,
-      estimated_delivery_at: data.estimatedDeliveryAt,
     })
     .eq("tenant_id", session.tenant.id)
     .eq("id", data.parcelId);

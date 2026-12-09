@@ -339,9 +339,7 @@
       "client": "客户",
       "status": "状态",
       "mode": "方式",
-      "source": "来源",
-      "destination": "目的地",
-      "estimatedDelivery": "预计送达"
+      "source": "来源"
     },
     "form": {
       "title": "新建包裹",
@@ -354,11 +352,8 @@
       "description": "货物描述",
       "weight": "重量（千克）",
       "volume": "体积（立方米）",
-      "estimatedDelivery": "预计送达",
       "estimatedPrice": "价格估算",
       "priceNote": "仅供参考，非合同价格。",
-      "currency": "货币",
-      "originDestination": "起始地 / 目的地",
       "create": "创建包裹",
       "creating": "创建中..."
     }

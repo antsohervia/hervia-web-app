@@ -5,6 +5,8 @@ const numericOptional = z
   .transform((v) => (v === "" ? null : v))
   .optional();
 
+const isValidInstant = (v: string) => !Number.isNaN(Date.parse(v));
+
 const stringOptional = z
   .string()
   .trim()
@@ -27,42 +29,16 @@ export const CreateParcelSchema = z.object({
     .or(z.literal(""))
     .transform((v) => (v ? v : null)),
   statusId: z.string().uuid("Statut requis"),
+  // Instant ISO UTC calculé côté navigateur (ZonedDateInput).
   shippedAt: z
     .string()
     .trim()
-    .min(1, "Date d'expédition requise"),
+    .min(1, "Date d'expédition requise")
+    .refine(isValidInstant, "Date invalide"),
   description: stringOptional,
   weightKg: numericOptional,
   volumeM3: numericOptional,
   estimatedPrice: numericOptional,
-  currency: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{3}$/, "Devise sur 3 lettres")
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v ? v : null)),
-  originCountry: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v && v.length === 2 ? v : null)),
-  destinationCountry: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v && v.length === 2 ? v : null)),
-  estimatedDeliveryAt: z
-    .string()
-    .trim()
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v ? v : null)),
 });
 
 export type CreateParcelInput = z.infer<typeof CreateParcelSchema>;
@@ -86,37 +62,10 @@ export const UpdateParcelSchema = z.object({
   weightKg: numericOptional,
   volumeM3: numericOptional,
   estimatedPrice: numericOptional,
-  currency: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{3}$/, "Devise sur 3 lettres")
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v ? v : null)),
-  originCountry: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v && v.length === 2 ? v : null)),
-  destinationCountry: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v && v.length === 2 ? v : null)),
   shippedAt: z
     .string()
     .trim()
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v ? v : null)),
-  estimatedDeliveryAt: z
-    .string()
-    .trim()
+    .refine((v) => !v || isValidInstant(v), "Date invalide")
     .optional()
     .or(z.literal(""))
     .transform((v) => (v ? v : null)),
@@ -140,9 +89,11 @@ export const ChangeStatusSchema = z.object({
     .optional()
     .or(z.literal(""))
     .transform((v) => (v ? v : null)),
+  // Instant ISO UTC calculé côté navigateur (ZonedDateInput).
   occurredAt: z
     .string()
     .trim()
+    .refine((v) => !v || isValidInstant(v), "Date invalide")
     .optional()
     .or(z.literal(""))
     .transform((v) => (v ? v : null)),

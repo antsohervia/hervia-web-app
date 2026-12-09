@@ -22,11 +22,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ChangeStatusState } from "@/lib/validations/parcel";
 import { changeParcelStatusAction } from "./_actions";
+import { ZonedDateInput } from "@/components/datetime/zoned-date-input";
 
 type StatusOpt = {
   id: string;
@@ -118,7 +118,8 @@ export function ChangeStatusCard({
             </div>
             <div className="space-y-2">
               <Label htmlFor="occurredAt">Date / heure</Label>
-              <Input
+              {/* Saisie dans le fuseau de l'agent, envoyée en UTC. */}
+              <ZonedDateInput
                 id="occurredAt"
                 name="occurredAt"
                 type="datetime-local"

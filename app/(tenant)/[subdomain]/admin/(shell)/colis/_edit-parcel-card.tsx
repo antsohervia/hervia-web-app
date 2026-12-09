@@ -16,13 +16,13 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { UpdateParcelState } from "@/lib/validations/parcel";
 import { updateParcelAction } from "./_actions";
+import { ZonedDateInput } from "@/components/datetime/zoned-date-input";
 
 type TransportModeOpt = { id: string; label: string };
 
 type Props = {
   subdomain: string;
   parcelId: string;
-  defaultCurrency: string;
   transportModes: TransportModeOpt[];
   initial: {
     transport_mode_id: string | null;
@@ -30,11 +30,7 @@ type Props = {
     weight_kg: number | null;
     volume_m3: number | null;
     estimated_price: number | null;
-    currency: string | null;
-    origin_country: string | null;
-    destination_country: string | null;
     shipped_at: string | null;
-    estimated_delivery_at: string | null;
   };
 };
 
@@ -46,7 +42,6 @@ function toDateInput(iso: string | null): string {
 export function EditParcelCard({
   subdomain,
   parcelId,
-  defaultCurrency,
   transportModes,
   initial,
 }: Props) {
@@ -106,8 +101,8 @@ export function EditParcelCard({
         {!editing ? (
           <p className="text-sm text-muted-foreground">
             Cliquez sur &quot;Modifier&quot; pour compléter ou corriger les
-            informations de transport, dimensions, estimation, dates et
-            origine/destination.
+            informations de transport, dimensions, estimation et date
+            d&apos;expédition.
           </p>
         ) : (
           <form action={handleSubmit} className="space-y-4">
@@ -142,11 +137,11 @@ export function EditParcelCard({
 
               <div className="space-y-2">
                 <Label htmlFor="shippedAt">Date d&apos;expédition</Label>
-                <Input
+                <ZonedDateInput
                   id="shippedAt"
                   name="shippedAt"
                   type="date"
-                  defaultValue={toDateInput(initial.shipped_at)}
+                  defaultValue={initial.shipped_at}
                 />
                 {errors?.shippedAt?.[0] ? (
                   <p className="text-xs text-destructive">
@@ -201,18 +196,6 @@ export function EditParcelCard({
                 ) : null}
               </div>
               <div className="space-y-2">
-                <Label htmlFor="estimatedDeliveryAt">Livraison estimée</Label>
-                <Input
-                  id="estimatedDeliveryAt"
-                  name="estimatedDeliveryAt"
-                  type="date"
-                  defaultValue={toDateInput(initial.estimated_delivery_at)}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-2">
                 <Label htmlFor="estimatedPrice">Estimation de prix</Label>
                 <Input
                   id="estimatedPrice"
@@ -230,42 +213,6 @@ export function EditParcelCard({
                 <p className="text-xs text-muted-foreground">
                   Indicatif, non contractuel.
                 </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="currency">Devise</Label>
-                <Input
-                  id="currency"
-                  name="currency"
-                  defaultValue={initial.currency ?? defaultCurrency}
-                  maxLength={3}
-                  className="uppercase"
-                />
-                {errors?.currency?.[0] ? (
-                  <p className="text-xs text-destructive">
-                    {errors.currency[0]}
-                  </p>
-                ) : null}
-              </div>
-              <div className="space-y-2">
-                <Label>Origine / Destination</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="originCountry"
-                    name="originCountry"
-                    placeholder="FR"
-                    maxLength={2}
-                    className="uppercase"
-                    defaultValue={initial.origin_country ?? ""}
-                  />
-                  <Input
-                    id="destinationCountry"
-                    name="destinationCountry"
-                    placeholder="MA"
-                    maxLength={2}
-                    className="uppercase"
-                    defaultValue={initial.destination_country ?? ""}
-                  />
-                </div>
               </div>
             </div>
 

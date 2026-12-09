@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { CreateParcelState } from "@/lib/validations/parcel";
 import { createParcelAction } from "./_actions";
+import { ZonedDateInput } from "@/components/datetime/zoned-date-input";
 
 type StatusOpt = {
   id: string;
@@ -21,17 +22,13 @@ type TransportModeOpt = { id: string; label: string };
 
 type Props = {
   subdomain: string;
-  defaultCurrency: string;
   initialStatusId: string | null;
   statuses: StatusOpt[];
   transportModes: TransportModeOpt[];
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
-
 export function CreateParcelForm({
   subdomain,
-  defaultCurrency,
   initialStatusId,
   statuses,
   transportModes,
@@ -80,11 +77,11 @@ export function CreateParcelForm({
           <Label htmlFor="shippedAt">
             {t("shippingDate")} <span className="text-destructive">{tCommon("required")}</span>
           </Label>
-          <Input
+          <ZonedDateInput
             id="shippedAt"
             name="shippedAt"
             type="date"
-            defaultValue={today()}
+            defaultNow
             required
           />
           {state?.errors?.shippedAt?.[0] ? (
@@ -171,17 +168,6 @@ export function CreateParcelForm({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="estimatedDeliveryAt">{t("estimatedDelivery")}</Label>
-          <Input
-            id="estimatedDeliveryAt"
-            name="estimatedDeliveryAt"
-            type="date"
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="space-y-2">
           <Label htmlFor="estimatedPrice">{t("estimatedPrice")}</Label>
           <Input
             id="estimatedPrice"
@@ -196,35 +182,6 @@ export function CreateParcelForm({
               {state.errors.estimatedPrice[0]}
             </p>
           ) : null}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="currency">{t("currency")}</Label>
-          <Input
-            id="currency"
-            name="currency"
-            defaultValue={defaultCurrency}
-            maxLength={3}
-            className="uppercase"
-          />
-        </div>
-        <div className="space-y-2 sm:col-span-1">
-          <Label htmlFor="originCountry">{t("originDestination")}</Label>
-          <div className="flex gap-2">
-            <Input
-              id="originCountry"
-              name="originCountry"
-              placeholder="FR"
-              maxLength={2}
-              className="uppercase"
-            />
-            <Input
-              id="destinationCountry"
-              name="destinationCountry"
-              placeholder="MA"
-              maxLength={2}
-              className="uppercase"
-            />
-          </div>
         </div>
       </div>
 
