@@ -22,8 +22,8 @@
 revoke all on function public.get_user_id_by_phone(text)
   from public, anon, authenticated;
 
-revoke all on function public.get_user_id_by_email(citext)
+revoke all on function public.get_user_id_by_email(extensions.citext)
   from public, anon, authenticated;
 
 grant execute on function public.get_user_id_by_phone(text) to service_role;
-grant execute on function public.get_user_id_by_email(citext) to service_role;
+grant execute on function public.get_user_id_by_email(extensions.citext) to service_role;

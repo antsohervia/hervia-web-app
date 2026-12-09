@@ -1,5 +1,5 @@
 create table public.tenant_subdomain_quarantine (
-  subdomain     citext primary key,
+  subdomain     extensions.citext primary key,
   released_at   timestamptz not null,
   former_tenant uuid,
   created_at    timestamptz not null default now()

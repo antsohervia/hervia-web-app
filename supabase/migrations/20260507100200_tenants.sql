@@ -1,7 +1,7 @@
 create table public.tenants (
   id                  uuid primary key default gen_random_uuid(),
   name                text not null,
-  subdomain           citext not null,
+  subdomain           extensions.citext not null,
   country             text not null,
   default_currency    text not null check (char_length(default_currency) = 3),
   status              tenant_status not null default 'active',

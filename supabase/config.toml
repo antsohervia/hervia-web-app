@@ -6,7 +6,7 @@
 #
 # `supabase config push` pousse ce fichier VERS le dashboard et écrase ce qui
 # s'y trouve : ne PAS le lancer tant que les réglages faits à la main
-# (providers OAuth Google/Facebook, templates email, redirect URLs) n'ont pas
+# (provider OAuth Google, templates email, redirect URLs) n'ont pas
 # été retranscrits ici — ils seraient effacés.
 #
 # Sa valeur immédiate est donc documentaire : rendre auditable en PR ce que la
@@ -126,6 +126,6 @@ anonymous_users = 30
 enabled = true
 port = 54323
 
-[inbucket]
+[local_smtp]
 enabled = true
 port = 54324

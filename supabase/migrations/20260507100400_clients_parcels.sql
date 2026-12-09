@@ -3,7 +3,7 @@ create table public.clients (
   tenant_id   uuid not null references public.tenants(id) on delete cascade,
   user_id     uuid references auth.users(id) on delete set null,
   full_name   text not null,
-  email       citext,
+  email       extensions.citext,
   phone       text,
   created_at  timestamptz not null default now()
 );

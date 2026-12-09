@@ -1,3 +1,11 @@
-ignoredBuiltDependencies:
-  - sharp
-  - unrs-resolver
+allowBuilds:
+  # Télécharge le binaire de la CLI (script `pnpm supabase`)
+  supabase: true
+  # Binaires natifs nécessaires au build Next / Tailwind
+  sharp: true
+  '@tailwindcss/oxide': true
+  esbuild: true
+  # Binaires précompilés déjà fournis : scripts inutiles
+  '@parcel/watcher': false
+  '@swc/core': false
+  unrs-resolver: false

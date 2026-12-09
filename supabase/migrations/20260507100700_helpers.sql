@@ -1,4 +1,4 @@
-create or replace function public.is_subdomain_available(p_subdomain citext)
+create or replace function public.is_subdomain_available(p_subdomain extensions.citext)
 returns boolean
 language sql
 stable
@@ -41,7 +41,7 @@ as $$
   select tenant_id from public.tenant_members where user_id = auth.uid();
 $$;
 
-create or replace function public.get_user_id_by_email(p_email citext)
+create or replace function public.get_user_id_by_email(p_email extensions.citext)
 returns uuid
 language sql
 stable
