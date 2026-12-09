@@ -146,7 +146,7 @@ Avec un nombre croissant de transitaires sur la plateforme, l'admin a besoin d'u
 ## US-A1.4 — Modifier les informations d'un tenant
 
 **Priorité :** Must Have  
-**Statut :** 🟡 Partiel — édition nom/email/pays/devise/fuseau + audit en place ; l'édition du logo et la notification de changement d'email manquent.
+**Statut :** 🟡 Partiel — édition nom/email/pays/devise + audit en place ; l'édition du logo et la notification de changement d'email manquent.
 
 ### User story
 > En tant qu'admin, je veux pouvoir modifier les informations d'un tenant existant, afin de corriger une erreur de saisie ou refléter un changement de situation côté transitaire (changement de contact, de devise, etc.).
@@ -156,17 +156,17 @@ Les informations renseignées à la création peuvent évoluer : un transitaire 
 
 ### Critères d'acceptation
 
-- [ ] Depuis la fiche détail d'un tenant, l'admin peut éditer : nom de l'entreprise, email administrateur entreprise, pays, devise par défaut, fuseau horaire, logo _(⚠️ partiel : tous les champs sauf le **logo** absent du formulaire d'édition)_
+- [ ] Depuis la fiche détail d'un tenant, l'admin peut éditer : nom de l'entreprise, email administrateur entreprise, pays, devise par défaut, logo _(⚠️ partiel : tous les champs sauf le **logo** absent du formulaire d'édition)_
 - [x] Le sous-domaine reste **non modifiable** depuis cette interface (cf. US-A1.1)
 - [x] Toute modification est horodatée et tracée dans le journal d'audit (cf. US-A1.7)
 - [ ] Un changement d'email administrateur entreprise déclenche un email de notification à l'ancien et au nouveau contact _(❌ TODO laissé dans le code)_
 - [x] La modification de devise par défaut n'affecte pas les colis/factures existants (verrouillés à leur devise d'origine)
-- [x] Un changement de fuseau horaire est appliqué immédiatement aux affichages de dates côté tenant
+- [x] Aucun fuseau horaire n'est défini par tenant : les dates sont stockées en UTC et affichées dans le fuseau du navigateur de chaque utilisateur (détecté automatiquement), les saisies date/heure sont converties en UTC côté navigateur, et les emails utilisent le fuseau détecté à la dernière connexion du client
 
 ### Règles métier
 
 - Le sous-domaine est immuable — toute demande de changement nécessite une procédure technique manuelle
-- Les modifications de devise et fuseau horaire sont prospectives uniquement (pas de recalcul rétroactif)
+- Les modifications de devise sont prospectives uniquement (pas de recalcul rétroactif)
 - Le changement d'email administrateur entreprise ne supprime pas le compte précédent — il transfère uniquement le rôle d'administrateur principal
 
 ### Cas limites

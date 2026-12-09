@@ -107,7 +107,6 @@ export type TenantDetail = {
   subdomain: string;
   country: string;
   default_currency: string;
-  timezone: string;
   status: "active" | "suspended" | "deleted";
   logo_url: string | null;
   theme: "light" | "dark" | "corporate";

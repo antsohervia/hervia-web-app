@@ -31,31 +31,6 @@ export const SUSPENSION_REASON_LABELS: Record<
   autre: "Autre",
 };
 
-export const SUPPORTED_TIMEZONES = [
-  "Europe/Paris",
-  "Europe/London",
-  "Europe/Berlin",
-  "Europe/Madrid",
-  "Europe/Rome",
-  "Europe/Lisbon",
-  "Africa/Casablanca",
-  "Africa/Tunis",
-  "Africa/Algiers",
-  "Africa/Abidjan",
-  "Africa/Dakar",
-  "Africa/Antananarivo",
-  "America/New_York",
-  "America/Chicago",
-  "America/Los_Angeles",
-  "America/Sao_Paulo",
-  "Asia/Dubai",
-  "Asia/Shanghai",
-  "Asia/Tokyo",
-  "UTC",
-] as const;
-
-export type SupportedTimezone = (typeof SUPPORTED_TIMEZONES)[number];
-
 /**
  * Devise posée à la création du tenant. Le choix définitif appartient à
  * l'administrateur du tenant (Réglages → Entreprise), pas au super-admin.
@@ -116,7 +91,6 @@ export const UpdateTenantSchema = z.object({
   tenantId: z.uuid(),
   name: z.string().trim().min(2, "Au moins 2 caractères").max(80),
   adminEmail: z.email("Email invalide"),
-  timezone: z.enum(SUPPORTED_TIMEZONES),
 });
 
 export type UpdateTenantInput = z.infer<typeof UpdateTenantSchema>;

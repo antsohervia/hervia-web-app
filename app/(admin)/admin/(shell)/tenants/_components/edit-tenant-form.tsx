@@ -7,10 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  SUPPORTED_TIMEZONES,
-  type UpdateTenantState,
-} from "@/lib/validations/tenant";
+import type { UpdateTenantState } from "@/lib/validations/tenant";
 import { updateTenantAction } from "../_actions";
 
 export type EditTenantInitial = {
@@ -18,7 +15,6 @@ export type EditTenantInitial = {
   subdomain: string;
   name: string;
   adminEmail: string;
-  timezone: string;
   status: "active" | "suspended" | "deleted";
 };
 
@@ -32,12 +28,6 @@ export function EditTenantForm({ tenant }: { tenant: EditTenantInitial }) {
     if (state?.ok) toast.success("Tenant mis à jour");
     if (state?.errors?._form?.[0]) toast.error(state.errors._form[0]);
   }, [state]);
-
-  const timezoneDefault = (SUPPORTED_TIMEZONES as readonly string[]).includes(
-    tenant.timezone,
-  )
-    ? tenant.timezone
-    : "Europe/Paris";
 
   return (
     <form action={action} className="space-y-5 max-w-xl">
@@ -97,26 +87,6 @@ export function EditTenantForm({ tenant }: { tenant: EditTenantInitial }) {
           <p className="text-xs text-destructive">
             {state.errors.adminEmail[0]}
           </p>
-        ) : null}
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="timezone">Fuseau horaire</Label>
-        <select
-          id="timezone"
-          name="timezone"
-          defaultValue={timezoneDefault}
-          className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
-          required
-        >
-          {SUPPORTED_TIMEZONES.map((tz) => (
-            <option key={tz} value={tz}>
-              {tz}
-            </option>
-          ))}
-        </select>
-        {state?.errors?.timezone?.[0] ? (
-          <p className="text-xs text-destructive">{state.errors.timezone[0]}</p>
         ) : null}
       </div>
 

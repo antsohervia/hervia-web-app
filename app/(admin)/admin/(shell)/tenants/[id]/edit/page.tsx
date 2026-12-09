@@ -56,7 +56,6 @@ export default async function EditTenantPage({ params }: Props) {
           subdomain: tenant.subdomain,
           name: tenant.name,
           adminEmail,
-          timezone: tenant.timezone,
           status: tenant.status,
         }}
       />

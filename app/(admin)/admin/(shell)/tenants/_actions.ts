@@ -341,13 +341,13 @@ export async function updateTenantAction(
     const tree = parsed.error.flatten();
     return { errors: tree.fieldErrors as UpdateTenantState["errors"] };
   }
-  const { tenantId, name, adminEmail, timezone } = parsed.data;
+  const { tenantId, name, adminEmail } = parsed.data;
 
   const admin = createSupabaseAdmin();
   const { data: tenant, error: getErr } = await admin
     .from("tenants")
     .select(
-      "id, name, timezone, status, subdomain",
+      "id, name, status, subdomain",
     )
     .eq("id", tenantId)
     .maybeSingle();
@@ -417,17 +417,12 @@ export async function updateTenantAction(
 
   const changes: Record<string, { from: unknown; to: unknown }> = {};
   if (tenant.name !== name) changes.name = { from: tenant.name, to: name };
-  if (tenant.timezone !== timezone)
-    changes.timezone = { from: tenant.timezone, to: timezone };
   if (emailChanged)
     changes.admin_email = { from: oldAdminEmail, to: adminEmail };
 
   const { error: updErr } = await admin
     .from("tenants")
-    .update({
-      name,
-      timezone,
-    })
+    .update({ name })
     .eq("id", tenantId);
   if (updErr) return { errors: { _form: [updErr.message] } };
 
