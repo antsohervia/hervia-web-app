@@ -1,214 +1,311 @@
 {
   "marketing": {
     "meta": {
-      "title": "HERVIA — 为货运代理打造的现代化 SaaS 平台",
-      "description": "为货运代理量身定制的一体化平台：实时包裹追踪、白标客户门户、自动化工作流。免费试用。",
-      "ogAlt": "HERVIA — 现代货运代理 SaaS 平台"
+      "title": "HERVIA — 为货代与集运商打造的包裹追踪平台",
+      "description": "客户自行登记包裹，在带有您品牌的页面上查看每一步进度。您的团队扫描整批包裹即可更新状态。",
+      "ogAlt": "HERVIA，货代包裹追踪平台"
     },
     "nav": {
+      "home": "HERVIA 首页",
+      "journey": "包裹流程",
       "features": "功能",
-      "howItWorks": "如何运作",
-      "pricing": "定价",
       "faq": "常见问题",
-      "login": "登录",
-      "ctaPrimary": "免费开始",
-      "ctaSecondary": "预约演示",
+      "cta": "预约演示",
       "openMenu": "打开菜单",
       "closeMenu": "关闭菜单"
     },
+    "demoSubject": "HERVIA 演示预约",
     "hero": {
-      "eyebrow": "货运代理平台",
-      "title": "现代化您的货运代理业务的 SaaS 平台",
-      "subtitle": "HERVIA 集中管理您的货运,自动化包裹追踪,为您的客户提供高端承运商般的体验。无需编码,无需复杂集成。",
-      "ctaPrimary": "免费开始",
-      "ctaSecondary": "预约演示",
-      "trust": "欧洲、北非、西非数十家货运代理的信赖之选",
-      "mockupAlt": "HERVIA 实时包裹追踪控制台预览",
-      "stats": [
-        { "value": "10k+", "label": "每月追踪包裹数" },
-        { "value": "99.9%", "label": "服务可用性保证" },
-        { "value": "3 种语言", "label": "中文 · 法语 · 英语" }
+      "title": "客户随时知道包裹在哪里，不用再打电话问您。",
+      "subtitle": "HERVIA 是为货代和集运商打造的追踪工具。客户自行登记包裹，您的团队在每个环节扫描，所有人都在带有您品牌的页面上查看进度。",
+      "ctaPrimary": "预约演示",
+      "ctaSecondary": "查看包裹流程",
+      "card": {
+        "alt": "客户页面示例：从广州发出的包裹，已可在塔那那利佛取件。",
+        "logo": "您的标志",
+        "address": "your-name.hervia.co",
+        "trackingLabel": "追踪单号",
+        "summary": [
+          "海运",
+          "3 箱",
+          "42 公斤"
+        ],
+        "timeline": [
+          {
+            "label": "已入库",
+            "detail": "广州，12月2日"
+          },
+          {
+            "label": "运输中",
+            "detail": "海运，12月5日"
+          },
+          {
+            "label": "已到达马达加斯加",
+            "detail": "图阿马西纳，1月9日"
+          },
+          {
+            "label": "清关中",
+            "detail": "图阿马西纳，1月10日"
+          },
+          {
+            "label": "可取件",
+            "detail": "塔那那利佛，1月14日"
+          },
+          {
+            "label": "已送达",
+            "detail": ""
+          }
+        ],
+        "toastTitle": "您的包裹可以取件了",
+        "toastBody": "包裹已在塔那那利佛等您领取。"
+      }
+    },
+    "journey": {
+      "title": "一个包裹的旅程：从下单到取件",
+      "intro": "示例包裹从广州寄往塔那那利佛。状态和运输方式可按您自己的线路配置。",
+      "actors": {
+        "client": "客户",
+        "team": "您的团队",
+        "auto": "自动"
+      },
+      "steps": [
+        {
+          "actor": "client",
+          "title": "登记包裹",
+          "body": "输入供应商提供的追踪单号，并选择运输方式。"
+        },
+        {
+          "actor": "team",
+          "title": "仓库收货",
+          "body": "扫码枪扫一下，系统按单号找到包裹并进入下一步。"
+        },
+        {
+          "actor": "team",
+          "title": "整批推进",
+          "body": "选择目标状态，扫描整批包裹，所有包裹同时更新状态。"
+        },
+        {
+          "actor": "auto",
+          "title": "通知客户",
+          "body": "每次状态变化，客户都会收到邮件和页面内通知。"
+        },
+        {
+          "actor": "client",
+          "title": "上门取件",
+          "body": "出门前就知道包裹已经到了。"
+        }
+      ]
+    },
+    "scan": {
+      "title": "扫描整批包裹，状态自动跟上。",
+      "body": "选择目标状态，然后用扫码枪扫描或手动输入单号。每个包裹在扫描时立即更新，并记录时间和操作人。",
+      "points": [
+        "未知单号会直接创建新包裹。",
+        "已处于该状态或已结单的包裹会被提示，不会被修改。",
+        "每次更新都保留在包裹历史中。"
       ],
-      "mockup": {
-        "browserUrl": "tracking.acme-logistics.com",
-        "greeting": "您好,Marie",
-        "subtitle": "一目了然查看所有货运及状态。",
-        "kpiTotal": "总数",
-        "kpiOngoing": "运输中",
-        "kpiDelivered": "已送达",
-        "rows": [
-          { "ref": "FR-2026-04812", "route": "马赛 → 卡萨布兰卡", "status": "运输中", "eta": "预计 5/18 送达" },
-          { "ref": "FR-2026-04811", "route": "安特卫普 → 达喀尔", "status": "准备中", "eta": "5/12 创建" },
-          { "ref": "FR-2026-04810", "route": "勒阿弗尔 → 阿比让", "status": "已送达", "eta": "5/9 送达" }
+      "ui": {
+        "alt": "批量扫描界面：五个单号被扫描至“运输中”状态。",
+        "title": "批量扫描",
+        "targetStatus": "目标状态",
+        "targetValue": "运输中",
+        "mode": "配送方式",
+        "modeValue": "海运",
+        "placeholder": "扫描或输入单号…",
+        "ok": "运输中",
+        "created": "已创建，运输中",
+        "already": "已是该状态",
+        "closed": "包裹已结单",
+        "scanned": "已扫描 5 个",
+        "okCount": "成功 3 个",
+        "errorCount": "错误 2 个"
+      }
+    },
+    "brand": {
+      "title": "页面上是您的品牌，不是我们的。",
+      "body": "客户在您的专属地址登录，看到的是您的标志和颜色。切换下面的颜色或主题，看看效果。",
+      "colorLabel": "主色",
+      "colorNames": [
+        "蓝色",
+        "绿色",
+        "橙色",
+        "紫红色"
+      ],
+      "themeLabel": "主题",
+      "light": "浅色",
+      "dark": "深色",
+      "ui": {
+        "alt": "客户页面登录页，使用货代自己的品牌颜色。",
+        "logo": "您的标志",
+        "address": "your-name.hervia.co",
+        "welcome": "追踪您的包裹",
+        "hint": "使用邮箱或手机号登录。",
+        "identifier": "邮箱或手机号",
+        "placeholder": "+261 34 12 345 67",
+        "continue": "继续"
+      }
+    },
+    "statuses": {
+      "title": "您的环节，按您的顺序。",
+      "body": "为状态命名、选择颜色并调整顺序。添加您的运输方式。每个名称都可以翻译，客户用自己的语言阅读。",
+      "ui": {
+        "alt": "自定义状态列表，显示颜色和翻译。",
+        "statusesTitle": "状态",
+        "modesTitle": "运输方式",
+        "items": [
+          {
+            "label": "已入库",
+            "translations": "Reçu à l'entrepôt, Received at warehouse"
+          },
+          {
+            "label": "运输中",
+            "translations": "En transit, In transit"
+          },
+          {
+            "label": "已到达马达加斯加",
+            "translations": "Arrivé à Madagascar, Arrived in Madagascar"
+          },
+          {
+            "label": "清关中",
+            "translations": "En dédouanement, Customs clearance"
+          },
+          {
+            "label": "可取件",
+            "translations": "Disponible au retrait, Ready for pickup"
+          },
+          {
+            "label": "已送达",
+            "translations": "Livré, Delivered"
+          }
+        ],
+        "modes": [
+          "空运",
+          "海运",
+          "陆运"
         ]
       }
     },
-    "benefits": {
-      "eyebrow": "为何选择 HERVIA",
-      "title": "现代货运代理所需的全部功能",
-      "subtitle": "切实变革您日常运营的具体优势。",
-      "items": [
-        { "icon": "Zap", "title": "简单易用", "body": "专为前线团队设计的界面。无需培训,操作员几分钟内即可上手。" },
-        { "icon": "Workflow", "title": "自动化工作流", "body": "批量扫描、自动状态切换、邮件通知:消除手动录入和人为错误。" },
-        { "icon": "Clock", "title": "可量化的时间节省", "body": "每周节省最多 6 小时的客户跟进时间。您的团队专注于物流,而非邮件回复。" },
-        { "icon": "MapPin", "title": "实时追踪", "body": "您的客户可随时随地从任何设备查看包裹状态。再也不会接到询问进度的电话。" },
-        { "icon": "ShieldCheck", "title": "企业级数据安全", "body": "欧洲托管、端到端加密、多租户隔离。从设计上符合 GDPR 合规。" },
-        { "icon": "Sparkles", "title": "高端客户体验", "body": "客户门户采用您品牌色调的白标设计。客户看到的是您的品牌,而非我们的。" }
-      ]
-    },
-    "features": {
-      "eyebrow": "功能",
-      "title": "为货运代理量身打造的完整平台",
-      "subtitle": "运营业务所需的所有核心工具,集成于一个优雅的界面。",
+    "more": {
+      "title": "其他功能",
       "items": [
         {
-          "title": "货运管理",
-          "body": "从统一视图创建、追踪和更新所有包裹。每票货运均有完整档案（重量、体积、价格、路线、日期）及可追溯的事件历史。",
-          "highlights": ["带筛选的集中视图", "每票包裹详情档案", "带时间戳的事件历史"]
+          "title": "短信验证码登录",
+          "body": "客户可以用手机收到的验证码登录，无需记住密码。"
         },
         {
-          "title": "白标客户门户",
-          "body": "为客户提供完全采用您品牌色调的门户：Logo、配色和主题均可自由配置。他们追踪包裹时永远看不到 HERVIA。",
-          "highlights": ["可配置 Logo 与配色", "实时预览（登录页 + 控制台）", "浅色、深色或企业主题"]
+          "title": "三种语言",
+          "body": "法语、英语和中文，客户和仓库团队都能使用。"
         },
         {
-          "title": "极速批量扫描",
-          "body": "使用扫描器在几秒内更新数百个包裹。状态即时切换，每次操作均带时间戳并记录操作人。",
-          "highlights": ["兼容扫码枪和手动输入", "按单号即时反馈", "带操作人的时间戳审计日志"]
+          "title": "四种货币",
+          "body": "可用阿里亚里、欧元、美元或人民币报价。"
         },
         {
-          "title": "自定义状态与运输方式",
-          "body": "配置专属的生命周期阶段、运输方式（海运、空运、陆运）和颜色。HERVIA 适配您的流程，而非反之。",
-          "highlights": ["状态自定义颜色编码", "无限运输方式", "按优先级重新排序"]
+          "title": "团队协作",
+          "body": "邀请同事，并为每人分配管理员或成员角色。"
         },
         {
-          "title": "多操作员协作",
-          "body": "通过邮件邀请同事，分配角色（管理员或成员），管理待处理邀请。每项操作均可追溯至具体操作人。",
-          "highlights": ["邮件邀请", "管理员与成员角色", "操作人级别的行为追溯"]
-        }
-      ]
-    },
-    "howItWorks": {
-      "eyebrow": "如何运作",
-      "title": "30 分钟内上线运营",
-      "subtitle": "无需复杂集成。无需漫长迁移。当天即可投入生产。",
-      "steps": [
-        { "number": "01", "title": "创建您的空间", "body": "2 分钟注册您的企业。选择子域名和管理员凭据。" },
-        { "number": "02", "title": "定制您的品牌", "body": "上传 Logo、选择配色、配置状态和运输模式。" },
-        { "number": "03", "title": "邀请您的客户", "body": "客户将收到访问其专属空间的邮件。无需安装任何应用。" },
-        { "number": "04", "title": "实时追踪", "body": "创建包裹、扫描单据、自动沟通。一切可追溯,一切已集中。" }
-      ]
-    },
-    "socialProof": {
-      "eyebrow": "深受信赖",
-      "title": "欧洲及非洲货运代理已选择我们",
-      "stats": [
-        { "value": "50+", "label": "活跃货运代理" },
-        { "value": "10,000+", "label": "每月追踪包裹" },
-        { "value": "99.9%", "label": "服务可用性" },
-        { "value": "4.9/5", "label": "客户满意度" }
-      ],
-      "testimonials": [
-        {
-          "quote": "HERVIA 改变了我们的客户关系。客户 24/7 查看包裹,再也不打电话询问进度。为团队节省了大量时间。",
-          "author": "Sophie Lambert",
-          "role": "运营总监",
-          "company": "Maritime Express SARL"
+          "title": "实时更新",
+          "body": "状态一变，客户页面自动刷新，无需手动重新加载。"
         },
         {
-          "quote": "我们用 HERVIA 替代了两个工具和 30% 的手动录入。批量扫描对我们的仓库是一场革命。3 个月内实现投资回报。",
-          "author": "Karim El Mansouri",
-          "role": "CEO",
-          "company": "Atlas Transit Casablanca"
-        },
-        {
-          "quote": "白标门户令人惊艳。客户都以为是我们自己开发的。而 HERVIA 客服在 2 小时内必有回复。",
-          "author": "Jean-Marc Diop",
-          "role": "创始人",
-          "company": "Sahel Logistics Dakar"
-        }
-      ],
-      "logosTitle": "他们每天都在使用 HERVIA",
-      "logos": [
-        "Maritime Express",
-        "Atlas Transit",
-        "Sahel Logistics",
-        "Mediterranean Cargo",
-        "Côte d'Ivoire Fret",
-        "Tunis Shipping"
-      ]
-    },
-    "seoContent": {
-      "title": "为什么选择 SaaS 平台来运营您的货运代理业务?",
-      "intro": "货运代理行业正在加速演变。客户如今要求货运全程透明,您的团队被跟进邮件淹没,而老旧工具难以跟上业务增长。HERVIA 是专为希望现代化、却不愿投入定制开发的货运代理打造的 SaaS 平台。",
-      "subsections": [
-        {
-          "title": "HERVIA 每天为您解决的问题",
-          "body": "货运代理平均每周每位操作员花费 6 小时回答追踪问题。共享 Excel 表格产生错误,邮件丢失,状态滞后。HERVIA 将一切集中于单一平台:客户自助查看包裹状态,操作员通过几次点击或扫描更新状态,所有通信自动化处理。"
-        },
-        {
-          "title": "专属货运平台的业务收益",
-          "body": "与通用 ERP 不同,HERVIA 专为货运代理打造:多种运输模式(海运、空运、陆运、铁路)、多币种支持、根据您工作流程的自定义状态、采用您事务所色调的白标客户门户。您与竞争对手形成差异化,并以更高附加值收取更多服务费。"
-        },
-        {
-          "title": "可量化的运营收益",
-          "body": "我们的合作货运代理平均实现:跟进电话减少 40%,得益于批量扫描的状态更新效率提升 60%,NPS 客户净推荐值翻倍。对于每月处理 500 件包裹的货运代理,HERVIA 在 3 个月内即可收回投入。除了直接收益,平台还释放您的销售团队,让他们专注于发展客户而非行政事务。"
+          "title": "归档",
+          "body": "已完成的包裹移出列表，但保留完整历史记录。"
         }
       ]
     },
     "faq": {
-      "eyebrow": "常见问题",
-      "title": "常见问题解答",
-      "subtitle": "了解 HERVIA 的货运代理最常问的问题及答案。",
+      "title": "常见问题",
       "items": [
-        { "q": "HERVIA 究竟是什么?", "a": "HERVIA 是为货运代理打造的 SaaS 平台,用于管理包裹追踪并提供白标客户门户。该平台为多租户架构:每家货运代理拥有独立空间、独立客户、独立数据。" },
-        { "q": "HERVIA 的价格是多少?", "a": "HERVIA 提供免费试用,无任何承诺。付费方案根据每月包裹量起价,并包含无限管理员和客户用户。请联系我们获取适配您业务的报价。" },
-        { "q": "HERVIA 如何集成到我现有的系统?", "a": "HERVIA 独立运行,无需强制集成。您可手动或通过 CSV 导入包裹。如需与 ERP 或 TMS 集成,Business 套餐提供 REST API。" },
-        { "q": "我的数据安全吗?", "a": "是的。HERVIA 托管于欧洲(法兰克福),数据在传输和存储时加密,数据库层面强制多租户隔离,每日自动备份。完全符合 GDPR。" },
-        { "q": "HERVIA 部署需要多长时间?", "a": "注册需 2 分钟,初始配置(Logo、配色、状态)需 15-30 分钟。您第一天就能开始创建包裹并邀请客户。团队无需培训。" },
-        { "q": "HERVIA 支持多币种和多国家吗?", "a": "支持。HERVIA 支持 EUR、USD、GBP、CHF、MAD、XOF、XAF、DZD、TND,适用于 10 多个国家(法国、比利时、瑞士、卢森堡、摩洛哥、阿尔及利亚、突尼斯、塞内加尔、科特迪瓦、喀麦隆)。界面支持法语、英语和简体中文。" },
-        { "q": "客户需要安装应用吗?", "a": "不需要。客户通过浏览器(手机、平板、电脑)访问其专属空间。界面采用响应式设计,兼容所有现代设备。" },
-        { "q": "我可以完全定制客户看到的界面外观吗?", "a": "可以。上传您的 Logo,选择主色和辅助色,HERVIA 会自动将您的品牌风格应用至所有客户可见的界面。也支持自定义域名。" }
+        {
+          "q": "HERVIA 适合谁？",
+          "a": "为个人或企业寄送包裹的货代和集运商：中国进口、欧洲与印度洋之间的运输，或任何其他线路。您可以自行定义环节和运输方式。"
+        },
+        {
+          "q": "客户需要安装应用吗？",
+          "a": "不需要。客户在手机或电脑浏览器中打开您的地址即可，也可以像应用一样添加到主屏幕。"
+        },
+        {
+          "q": "客户如何获得账号？",
+          "a": "客户可以用邮箱或手机号自行注册。您也可以在客户列表中为他们创建账号。"
+        },
+        {
+          "q": "HERVIA 怎么收费？",
+          "a": "价格取决于您处理的包裹数量。请向我们介绍您的业务，我们会给出报价方案。"
+        },
+        {
+          "q": "数据存储在哪里？",
+          "a": "存储在欧盟境内。每个货代拥有独立空间，每位客户只能看到自己的包裹。"
+        },
+        {
+          "q": "多久可以开始使用？",
+          "a": "添加标志、状态和运输方式后，当天就可以登记第一批包裹。"
+        }
       ]
     },
-    "ctaFooter": {
-      "title": "准备好现代化您的货运代理业务了吗?",
-      "subtitle": "加入已选择 HERVIA 的货运代理。免费试用,无需信用卡,无任何承诺。",
-      "ctaPrimary": "免费开始",
-      "ctaSecondary": "预约演示"
+    "closing": {
+      "title": "告诉我们您的线路，我们为您演示 HERVIA。",
+      "body": "介绍一下您的业务，我们会用您自己的环节为您演示 HERVIA。",
+      "cta": "预约演示",
+      "orWrite": "或发邮件至"
     },
     "footer": {
-      "tagline": "现代货运代理的 SaaS 解决方案。追踪、自动化、高端客户体验。",
+      "tagline": "货代专属的包裹追踪平台，使用您自己的品牌。",
       "columns": [
         {
           "title": "产品",
           "links": [
-            { "label": "功能", "href": "#features" },
-            { "label": "如何运作", "href": "#how-it-works" },
-            { "label": "常见问题", "href": "#faq" }
+            {
+              "label": "包裹流程",
+              "href": "/#journey"
+            },
+            {
+              "label": "功能",
+              "href": "/#features"
+            },
+            {
+              "label": "常见问题",
+              "href": "/#faq"
+            }
           ]
         },
         {
-          "title": "公司",
+          "title": "联系",
           "links": [
-            { "label": "联系我们", "href": "mailto:contact@hervia.co" },
-            { "label": "技术支持", "href": "mailto:support@hervia.co" }
+            {
+              "label": "contact@hervia.co",
+              "href": "mailto:contact@hervia.co"
+            },
+            {
+              "label": "support@hervia.co",
+              "href": "mailto:support@hervia.co"
+            }
           ]
         },
         {
-          "title": "法律",
+          "title": "法律信息",
           "links": [
-            { "label": "服务条款", "href": "/legal/terms" },
-            { "label": "隐私政策", "href": "/legal/privacy" },
-            { "label": "应用介绍", "href": "/legal/app-details" },
-            { "label": "数据删除", "href": "/legal/data-deletion" }
+            {
+              "label": "服务条款",
+              "href": "/legal/terms"
+            },
+            {
+              "label": "隐私政策",
+              "href": "/legal/privacy"
+            },
+            {
+              "label": "关于应用",
+              "href": "/legal/app-details"
+            },
+            {
+              "label": "数据删除",
+              "href": "/legal/data-deletion"
+            }
           ]
         }
       ],
-      "social": "关注我们",
       "legal": "© {year} HERVIA。保留所有权利。",
-      "contact": "contact@hervia.co",
-      "madeIn": "欧洲设计 · 欧洲托管"
+      "hosting": "数据托管于欧盟境内。"
     }
   },
   "nav": {

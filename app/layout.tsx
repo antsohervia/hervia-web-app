@@ -51,9 +51,6 @@ export default async function RootLayout({
       <head>
         {/* Pose le cookie `tz` (fuseau du navigateur) avant toute navigation. */}
         <script dangerouslySetInnerHTML={{ __html: TIMEZONE_COOKIE_SCRIPT }} />
-        <noscript>
-          <style>{`.reveal{opacity:1!important;transform:none!important;}`}</style>
-        </noscript>
       </head>
       <body className="min-h-full flex flex-col">
         <ViewerTimeZoneProvider locale={locale} timeZone={timeZone}>

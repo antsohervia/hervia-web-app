@@ -11,12 +11,6 @@ const LABEL: Record<Locale, string> = {
   zh: "中文",
 };
 
-const FLAG: Record<Locale, string> = {
-  fr: "🇫🇷",
-  en: "🇬🇧",
-  zh: "🇨🇳",
-};
-
 export function MarketingLanguageSwitcher() {
   const locale = useLocale() as Locale;
   const [open, setOpen] = useState(false);
@@ -58,16 +52,17 @@ export function MarketingLanguageSwitcher() {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-foreground/70 hover:text-foreground hover:bg-foreground/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        aria-label={LABEL[locale]}
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-3 text-sm font-medium text-mk-muted transition-colors hover:text-mk-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-signal"
         disabled={pending}
       >
         <Globe className="size-4" aria-hidden="true" />
-        <span className="uppercase tracking-wide">{locale}</span>
+        <span className="uppercase">{locale}</span>
       </button>
       {open && (
         <ul
           role="listbox"
-          className="absolute right-0 top-full mt-2 min-w-[180px] rounded-xl border border-border/60 bg-popover shadow-xl ring-1 ring-black/5 p-1.5 z-50 animate-in fade-in slide-in-from-top-1"
+          className="absolute left-0 top-full z-50 mt-2 min-w-[180px] rounded-lg border border-mk-rule bg-white p-1.5 shadow-lg md:left-auto md:right-0"
         >
           {locales.map((l) => {
             const isActive = l === locale;
@@ -79,17 +74,12 @@ export function MarketingLanguageSwitcher() {
                   aria-selected={isActive}
                   disabled={pending}
                   onClick={() => switchLocale(l)}
-                  className={`w-full text-left flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
-                    isActive
-                      ? "bg-brand/10 text-foreground"
-                      : "text-foreground/80 hover:bg-foreground/5"
+                  className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-3 text-left text-sm text-mk-ink transition-colors ${
+                    isActive ? "bg-mk-paper font-semibold" : "hover:bg-mk-paper"
                   }`}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <span aria-hidden="true">{FLAG[l]}</span>
-                    {LABEL[l]}
-                  </span>
-                  {isActive && <Check className="size-4 text-brand" aria-hidden="true" />}
+                  <span lang={l}>{LABEL[l]}</span>
+                  {isActive && <Check className="size-4 text-mk-signal" aria-hidden="true" />}
                 </button>
               </li>
             );

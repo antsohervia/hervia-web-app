@@ -1,6 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Plus } from "lucide-react";
-import { Reveal } from "./reveal";
+import { CONTAINER } from "./ui";
 
 type QA = { q: string; a: string };
 
@@ -9,37 +9,24 @@ export async function Faq() {
   const items = t.raw("items") as QA[];
 
   return (
-    <section
-      id="faq"
-      className="scroll-mt-20 py-16 sm:py-24 lg:py-32 bg-muted/30"
-    >
-      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-        <Reveal as="div" className="text-center">
-          <span className="inline-block rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-brand">
-            {t("eyebrow")}
-          </span>
-          <h2 className="mt-4 text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-foreground">
-            {t("title")}
-          </h2>
-          <p className="mt-4 text-lg text-muted-foreground">{t("subtitle")}</p>
-        </Reveal>
-
-        <div className="mt-12 sm:mt-16 rounded-2xl border border-border/60 bg-card divide-y divide-border/60 overflow-hidden">
-          {items.map((item, i) => (
-            <details key={i} className="hervia-faq group">
-              <summary className="cursor-pointer list-none flex items-start justify-between gap-4 px-5 sm:px-6 py-5 sm:py-6 hover:bg-foreground/[0.02] transition-colors focus-visible:outline-none focus-visible:bg-foreground/[0.03] min-h-11">
-                <span className="text-base sm:text-lg font-semibold text-foreground pr-4">
-                  {item.q}
-                </span>
-                <span className="shrink-0 inline-flex items-center justify-center size-8 rounded-full bg-brand/10 text-brand transition-transform duration-300 group-open:rotate-45">
-                  <Plus className="size-4" aria-hidden="true" />
-                </span>
+    <section id="faq" className="scroll-mt-16 py-20 lg:py-28">
+      <div className={`${CONTAINER} grid gap-10 lg:grid-cols-12 lg:gap-8`}>
+        <h2 className="mk-headline text-[2rem] text-mk-ink sm:text-[2.5rem] lg:col-span-4 lg:self-start lg:sticky lg:top-24">
+          {t("title")}
+        </h2>
+        <div className="border-b border-mk-rule lg:col-span-8">
+          {items.map((item) => (
+            <details key={item.q} className="hervia-faq group border-t border-mk-rule">
+              <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-6 py-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mk-signal [&::-webkit-details-marker]:hidden">
+                <span className="text-lg font-semibold text-mk-ink">{item.q}</span>
+                <Plus
+                  className="mt-1 size-5 shrink-0 text-mk-muted transition-transform duration-200 group-open:rotate-45"
+                  aria-hidden="true"
+                />
               </summary>
-              <div className="px-5 sm:px-6 pb-5 sm:pb-6 pt-1 -mt-1">
-                <p className="text-sm sm:text-base leading-relaxed text-muted-foreground">
-                  {item.a}
-                </p>
-              </div>
+              <p className="max-w-[40rem] pb-6 text-base leading-relaxed text-mk-muted">
+                {item.a}
+              </p>
             </details>
           ))}
         </div>

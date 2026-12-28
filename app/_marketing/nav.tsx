@@ -6,15 +6,18 @@ import { useTranslations } from "next-intl";
 import { Menu, X } from "lucide-react";
 import { Logo } from "./logo";
 import { MarketingLanguageSwitcher } from "./marketing-language-switcher";
+import { BUTTON_PRIMARY, CONTAINER, LINK_FOCUS, demoHref } from "./ui";
 
+// Ancres préfixées par « / » : la nav sert aussi sur les pages légales.
 const LINKS = [
-  { key: "features", href: "#features" },
-  { key: "howItWorks", href: "#how-it-works" },
-  { key: "faq", href: "#faq" },
+  { key: "journey", href: "/#journey" },
+  { key: "features", href: "/#features" },
+  { key: "faq", href: "/#faq" },
 ] as const;
 
 export function Nav() {
   const t = useTranslations("marketing.nav");
+  const tm = useTranslations("marketing");
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -36,51 +39,54 @@ export function Nav() {
   }, []);
 
   useEffect(() => {
-    if (open) document.body.style.overflow = "hidden";
-    else document.body.style.overflow = "";
+    document.body.style.overflow = open ? "hidden" : "";
+    if (!open) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = "";
+      document.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
+  const demo = demoHref(tm("demoSubject"));
+
   return (
     <header
-      className={`sticky top-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? "bg-background/80 backdrop-blur-md border-b border-border/60 shadow-sm"
-          : "bg-background/0 border-b border-transparent"
+      className={`sticky top-0 z-50 border-b bg-white/95 backdrop-blur-sm transition-colors ${
+        scrolled ? "border-mk-rule" : "border-transparent"
       }`}
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex md:grid md:grid-cols-[1fr_auto_1fr] items-center justify-between gap-4">
+      <div className={`${CONTAINER} flex h-16 items-center justify-between gap-6`}>
         <Link
           href="/"
-          className="flex items-center justify-self-start rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          aria-label={t("home")}
+          className={`flex items-center rounded-md ${LINK_FOCUS}`}
         >
           <Logo />
         </Link>
 
         <nav
           aria-label="Primary"
-          className="hidden md:flex md:justify-self-center items-center gap-1 text-sm font-medium"
+          className="hidden flex-1 items-center gap-1 md:flex"
         >
           {LINKS.map((link) => (
             <a
               key={link.key}
               href={link.href}
-              className="rounded-full px-4 py-2 text-foreground/70 hover:text-foreground hover:bg-foreground/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background whitespace-nowrap"
+              className={`rounded-md px-3 py-2 text-[0.9375rem] font-medium text-mk-muted transition-colors hover:text-mk-ink ${LINK_FOCUS}`}
             >
               {t(link.key)}
             </a>
           ))}
         </nav>
 
-        <div className="hidden md:flex md:justify-self-end items-center gap-2">
+        <div className="hidden items-center gap-2 md:flex">
           <MarketingLanguageSwitcher />
-          <a
-            href="mailto:contact@hervia.co"
-            className="inline-flex items-center justify-center rounded-full bg-brand text-brand-foreground px-4 py-2 text-sm font-semibold shadow-sm hover:bg-brand-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background whitespace-nowrap"
-          >
-            {t("ctaPrimary")}
+          <a href={demo} className={`${BUTTON_PRIMARY} min-h-10 px-4 text-sm`}>
+            {t("cta")}
           </a>
         </div>
 
@@ -89,56 +95,48 @@ export function Nav() {
           onClick={() => setOpen(true)}
           aria-label={t("openMenu")}
           aria-expanded={open}
-          className="md:hidden inline-flex items-center justify-center size-11 rounded-md text-foreground/80 hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring"
+          className={`-mr-2 inline-flex size-11 items-center justify-center rounded-md text-mk-ink md:hidden ${LINK_FOCUS}`}
         >
           <Menu className="size-6" aria-hidden="true" />
         </button>
       </div>
 
       {open && (
-        <div className="fixed inset-0 z-[60] md:hidden bg-background animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className="flex h-16 items-center justify-between px-4 border-b border-border/60">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("openMenu")}
+          className="fixed inset-0 z-[60] flex flex-col bg-white md:hidden"
+        >
+          <div className="flex h-16 items-center justify-between border-b border-mk-rule px-5">
             <Logo />
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label={t("closeMenu")}
-              className="inline-flex items-center justify-center size-11 rounded-md text-foreground/80 hover:bg-foreground/5"
+              autoFocus
+              className={`-mr-2 inline-flex size-11 items-center justify-center rounded-md text-mk-ink ${LINK_FOCUS}`}
             >
               <X className="size-6" aria-hidden="true" />
             </button>
           </div>
-          <nav
-            aria-label="Mobile"
-            className="px-4 py-6 flex flex-col gap-1 text-lg font-medium"
-          >
+          <nav aria-label="Mobile" className="flex flex-1 flex-col px-5 py-4">
             {LINKS.map((link) => (
               <a
                 key={link.key}
                 href={link.href}
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-4 py-3 hover:bg-foreground/5 min-h-11 flex items-center"
+                className={`flex min-h-14 items-center border-b border-mk-rule text-xl font-semibold text-mk-ink ${LINK_FOCUS}`}
               >
                 {t(link.key)}
               </a>
             ))}
-            <div className="mt-4 grid gap-3">
-              <a
-                href="mailto:contact@hervia.co"
-                className="inline-flex items-center justify-center rounded-full bg-brand text-brand-foreground px-5 py-3 text-base font-semibold shadow-sm"
-              >
-                {t("ctaPrimary")}
-              </a>
-              <a
-                href="mailto:contact@hervia.co?subject=Demande%20de%20d%C3%A9mo%20HERVIA"
-                className="inline-flex items-center justify-center rounded-full border border-border bg-background text-foreground px-5 py-3 text-base font-semibold"
-              >
-                {t("ctaSecondary")}
-              </a>
-              <div className="pt-4">
-                <MarketingLanguageSwitcher />
-              </div>
+            <div className="mt-6">
+              <MarketingLanguageSwitcher />
             </div>
+            <a href={demo} className={`${BUTTON_PRIMARY} mt-auto w-full`}>
+              {t("cta")}
+            </a>
           </nav>
         </div>
       )}

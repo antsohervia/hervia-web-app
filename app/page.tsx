@@ -2,15 +2,14 @@ import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 
+import { marketingFontClasses } from "./_marketing/fonts";
 import { Nav } from "./_marketing/nav";
 import { Hero } from "./_marketing/hero";
-import { Benefits } from "./_marketing/benefits";
+import { Journey } from "./_marketing/journey";
 import { Features } from "./_marketing/features";
-import { HowItWorks } from "./_marketing/how-it-works";
-import { SocialProof } from "./_marketing/social-proof";
-import { SeoContent } from "./_marketing/seo-content";
+import { More } from "./_marketing/more";
 import { Faq } from "./_marketing/faq";
-import { CtaFooter } from "./_marketing/cta-footer";
+import { Closing } from "./_marketing/closing";
 import { Footer } from "./_marketing/footer";
 
 const OG_LOCALE: Record<string, string> = {
@@ -54,21 +53,20 @@ export default async function Home() {
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
-      <Nav />
-      <main
-        id="main"
-        className="flex-1 font-[var(--font-marketing)] text-foreground"
+      <div
+        className={`${marketingFontClasses} flex flex-1 flex-col bg-white font-mk text-mk-ink`}
       >
-        <Hero />
-        <Benefits />
-        <Features />
-        <HowItWorks />
-        <SocialProof />
-        <SeoContent />
-        <Faq />
-        <CtaFooter />
-      </main>
-      <Footer />
+        <Nav />
+        <main id="main" className="flex-1">
+          <Hero />
+          <Journey />
+          <Features />
+          <More />
+          <Faq />
+          <Closing />
+        </main>
+        <Footer />
+      </div>
     </NextIntlClientProvider>
   );
 }

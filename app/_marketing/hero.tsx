@@ -1,98 +1,166 @@
+import type { CSSProperties } from "react";
 import { getTranslations } from "next-intl/server";
-import { ArrowRight, Sparkles } from "lucide-react";
-import { Reveal } from "./reveal";
-import { HeroMockup } from "./hero-mockup";
+import { Bell, Check } from "lucide-react";
+import {
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  CONTAINER,
+  STATUS_COLORS,
+  demoHref,
+} from "./ui";
 
-type Stat = { value: string; label: string };
+type Step = { label: string; detail: string };
+type Card = {
+  alt: string;
+  logo: string;
+  address: string;
+  trackingLabel: string;
+  summary: string[];
+  timeline: Step[];
+  toastTitle: string;
+  toastBody: string;
+};
+
+const TRACKING_NUMBER = "YT2412845710231";
+/** Étape en cours dans l'exemple : « Disponible au retrait ». */
+const CURRENT = 4;
 
 export async function Hero() {
-  const t = await getTranslations("marketing.hero");
-  const stats = t.raw("stats") as Stat[];
+  const t = await getTranslations("marketing");
+  const card = t.raw("hero.card") as Card;
 
   return (
-    <section className="relative overflow-hidden">
+    <section className="border-b border-mk-rule">
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10"
+        className={`${CONTAINER} grid gap-14 pt-10 pb-16 sm:pt-16 lg:grid-cols-12 lg:gap-8 lg:pt-20 lg:pb-24`}
       >
-        <div className="absolute inset-x-0 top-0 h-[600px] bg-gradient-to-b from-brand-muted via-background to-background" />
-        <div className="absolute -top-32 -left-32 size-[480px] rounded-full bg-brand-accent/40 blur-3xl opacity-50" />
-        <div className="absolute -top-16 right-0 size-[420px] rounded-full bg-brand/30 blur-3xl opacity-35" />
-        <div className="absolute top-40 left-1/3 size-[360px] rounded-full bg-[var(--accent-cyan)]/25 blur-3xl opacity-50" />
-        <div className="absolute top-72 right-1/4 size-[320px] rounded-full bg-[var(--accent-violet)]/20 blur-3xl opacity-40" />
-      </div>
-
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-12 sm:pt-20 lg:pt-28 pb-16 sm:pb-24">
-        <Reveal as="div" className="text-center max-w-4xl mx-auto">
-          <span className="inline-flex items-center gap-2 rounded-full border border-brand/20 bg-gradient-to-r from-brand/10 via-[var(--accent-cyan)]/10 to-[var(--accent-violet)]/10 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-brand">
-            <Sparkles className="size-3.5" aria-hidden="true" />
-            {t("eyebrow")}
-          </span>
-
-          <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-extrabold tracking-tight text-foreground leading-[1.05]">
-            {t("title")}
+        <div className="flex flex-col justify-center lg:col-span-7 lg:pr-8">
+          <h1 className="mk-display text-balance text-[2.25rem] text-mk-ink sm:text-[3.25rem] lg:text-[3.6rem] xl:text-[4rem]">
+            {t("hero.title")}
           </h1>
-
-          <p className="mt-6 text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            {t("subtitle")}
+          <p className="mt-6 max-w-[36rem] text-lg leading-relaxed text-mk-muted sm:text-xl">
+            {t("hero.subtitle")}
           </p>
-
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <a
-              href="mailto:contact@hervia.co?subject=Essai%20gratuit%20HERVIA"
-              className="group w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-brand via-brand to-[var(--accent-cyan)] text-brand-foreground px-6 py-3.5 text-base font-semibold shadow-lg shadow-brand/30 hover:shadow-brand/50 hover:scale-[1.02] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring focus-visible:ring-offset-2"
-            >
-              {t("ctaPrimary")}
-              <ArrowRight
-                className="size-4 transition-transform group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <a href={demoHref(t("demoSubject"))} className={BUTTON_PRIMARY}>
+              {t("hero.ctaPrimary")}
             </a>
-            <a
-              href="mailto:contact@hervia.co?subject=Demande%20de%20d%C3%A9mo%20HERVIA"
-              className="w-full sm:w-auto inline-flex items-center justify-center rounded-full border border-border bg-background/60 backdrop-blur-sm text-foreground px-6 py-3.5 text-base font-semibold hover:bg-foreground/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring focus-visible:ring-offset-2"
-            >
-              {t("ctaSecondary")}
+            <a href="#journey" className={BUTTON_SECONDARY}>
+              {t("hero.ctaSecondary")}
             </a>
           </div>
+        </div>
 
-          <p className="mt-6 text-sm text-muted-foreground">{t("trust")}</p>
-        </Reveal>
-
-        <Reveal as="div" delay={150} className="mt-14 sm:mt-20">
-          <HeroMockup />
-        </Reveal>
-
-        <Reveal as="div" delay={300} className="mt-14 sm:mt-20">
-          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-10 max-w-3xl mx-auto">
-            {stats.map((s, i) => {
-              const tones = [
-                "from-brand to-[var(--accent-cyan)]",
-                "from-[var(--accent-emerald)] to-[var(--accent-cyan)]",
-                "from-[var(--accent-violet)] to-brand",
-              ];
-              return (
-                <div
-                  key={i}
-                  className="text-center sm:text-left border-l-0 sm:border-l border-border/60 sm:pl-6 first:border-l-0 first:pl-0"
-                >
-                  <dt className="sr-only">{s.label}</dt>
-                  <dd>
-                    <span
-                      className={`block text-3xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-br ${tones[i % tones.length]} bg-clip-text text-transparent`}
-                    >
-                      {s.value}
-                    </span>
-                    <span className="mt-1 block text-sm text-muted-foreground">
-                      {s.label}
-                    </span>
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </Reveal>
+        <div className="lg:col-span-5">
+          <TrackingCard card={card} />
+        </div>
       </div>
     </section>
+  );
+}
+
+function TrackingCard({ card }: { card: Card }) {
+  const last = card.timeline.length - 1;
+
+  return (
+    <figure role="img" aria-label={card.alt} className="mx-auto w-full max-w-[26rem] lg:mr-0">
+      <div className="overflow-hidden rounded-2xl border border-mk-rule bg-white shadow-[0_28px_56px_-28px_rgb(10_31_68/0.35)]">
+        <div className="flex items-center justify-between gap-3 border-b border-mk-rule px-5 py-3.5">
+          <span className="rounded-md border border-dashed border-mk-ink/30 px-2.5 py-1 text-xs font-semibold text-mk-muted">
+            {card.logo}
+          </span>
+          <span className="truncate text-xs text-mk-muted">{card.address}</span>
+        </div>
+
+        <div className="px-5 pt-5 pb-6">
+          <p className="text-xs text-mk-muted">{card.trackingLabel}</p>
+          <p className="mt-1 font-mk-mono text-[1.0625rem] font-medium tracking-tight text-mk-ink">
+            {TRACKING_NUMBER}
+          </p>
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-mk-muted">
+            {card.summary.map((s) => (
+              <span key={s}>{s}</span>
+            ))}
+          </p>
+
+          <ol className="mt-6">
+            {card.timeline.map((step, i) => {
+              const reached = i <= CURRENT;
+              const isCurrent = i === CURRENT;
+              const color = STATUS_COLORS[i % STATUS_COLORS.length];
+              const vars = { "--i": i, "--mk-step": color } as CSSProperties;
+              return (
+                <li
+                  key={step.label}
+                  className="relative grid grid-cols-[1.25rem_1fr] gap-x-3 pb-4 last:pb-0"
+                >
+                  {i < last && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-5 bottom-0 left-[0.5625rem] w-0.5 bg-mk-rule"
+                    >
+                      {i < CURRENT && (
+                        <span
+                          className="mk-step-line block h-full w-full bg-mk-ink/70"
+                          style={vars}
+                        />
+                      )}
+                    </span>
+                  )}
+
+                  {reached ? (
+                    <span
+                      aria-hidden="true"
+                      className={`relative mt-px grid size-5 place-items-center rounded-full text-white ${
+                        isCurrent ? "mk-step-current" : "mk-step-dot"
+                      }`}
+                      style={{ ...vars, backgroundColor: color }}
+                    >
+                      {isCurrent ? (
+                        <span className="size-1.5 rounded-full bg-white" />
+                      ) : (
+                        <Check className="size-3" strokeWidth={3} />
+                      )}
+                    </span>
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="relative mt-px size-5 rounded-full border-2 border-mk-rule bg-white"
+                    />
+                  )}
+
+                  <div
+                    className={reached ? "mk-step-label" : undefined}
+                    style={reached ? vars : undefined}
+                  >
+                    <p
+                      className={`text-sm leading-5 ${
+                        reached ? "font-semibold text-mk-ink" : "text-mk-muted"
+                      }`}
+                    >
+                      {step.label}
+                    </p>
+                    {step.detail && (
+                      <p className="text-xs leading-5 text-mk-muted">{step.detail}</p>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </div>
+
+      <div
+        className="mk-toast mt-4 flex max-w-[21rem] gap-3 rounded-xl bg-mk-ink p-4 text-white shadow-[0_18px_36px_-18px_rgb(10_31_68/0.6)] lg:-ml-12"
+        style={{ "--n": CURRENT } as CSSProperties}
+      >
+        <Bell className="mt-0.5 size-5 shrink-0 text-[#5EEAD4]" aria-hidden="true" />
+        <div>
+          <p className="text-sm font-semibold">{card.toastTitle}</p>
+          <p className="mt-0.5 text-sm text-mk-night-muted">{card.toastBody}</p>
+        </div>
+      </div>
+    </figure>
   );
 }
