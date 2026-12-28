@@ -1,6 +1,9 @@
 import * as z from "zod";
 import { PhoneSchema } from "@/lib/validations/phone";
-import { PasswordLoginSchema } from "@/lib/validations/login-identifier";
+import {
+  PasswordLoginSchema,
+  parseLoginIdentifier,
+} from "@/lib/validations/login-identifier";
 
 const passwordRule = z
   .string()
@@ -25,172 +28,124 @@ export type ClientLoginState = {
   redirectTo?: string;
 };
 
+const fullNameRule = z
+  .string()
+  .trim()
+  .min(2, "Nom requis")
+  .max(120, "120 caractères maximum");
+
+const companyRule = z
+  .string()
+  .trim()
+  .max(120, "120 caractères maximum")
+  .optional()
+  .or(z.literal(""))
+  .transform((v) => (v ? v : null));
+
+const codeRule = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, "Code à 6 chiffres attendu");
+
+/**
+ * Inscription client : nom, identifiant unique « téléphone ou email », mot de
+ * passe, société facultative.
+ *
+ * L'identifiant est détecté comme au login (`parseLoginIdentifier`) : l'action
+ * serveur reçoit un email trimmé ou un numéro E.164, et choisit la preuve
+ * demandée en conséquence — code par WhatsApp/SMS pour un numéro, lien de
+ * confirmation pour un email.
+ */
 export const ClientSignupSchema = z
   .object({
-    fullName: z
-      .string()
-      .trim()
-      .min(2, "Nom requis")
-      .max(120, "120 caractères maximum"),
-    email: z.string().trim().email("Email invalide"),
+    fullName: fullNameRule,
+    identifier: z.string().trim().min(1, "Téléphone ou email requis"),
     password: passwordRule,
     confirm: z.string(),
-    // Normalisé en E.164 : c'est ce qui rend `clients.phone` cohérent avec
-    // l'index unique par tenant et avec la recherche par numéro.
-    phone: PhoneSchema,
-    company: z
-      .string()
-      .trim()
-      .max(120, "120 caractères maximum")
-      .optional()
-      .or(z.literal(""))
-      .transform((v) => (v ? v : null)),
+    company: companyRule,
     cgu: z.union([z.literal("on"), z.literal("true")]),
   })
   .refine((d) => d.password === d.confirm, {
     message: "Les mots de passe ne correspondent pas",
     path: ["confirm"],
+  })
+  .transform((d, ctx) => {
+    const identifier = parseLoginIdentifier(d.identifier);
+    if (!identifier) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Saisissez un numéro de téléphone ou un email valide",
+        path: ["identifier"],
+      });
+      return z.NEVER;
+    }
+    return {
+      fullName: d.fullName,
+      password: d.password,
+      company: d.company,
+      identifier,
+    };
   });
 
 export type ClientSignupInput = z.infer<typeof ClientSignupSchema>;
+
 export type ClientSignupState = {
   errors?: Partial<
     Record<
       | "fullName"
-      | "email"
+      | "identifier"
       | "password"
       | "confirm"
-      | "phone"
       | "company"
       | "cgu"
       | "_form",
       string[]
     >
   >;
-  /** Compte créé et connecté : destination de la redirection. */
+  /** Compte rattaché et connecté tout de suite : destination. */
   redirectTo?: string;
+  /** Numéro : un code a été envoyé, l'étape suivante le demande. */
+  codeSent?: { phone: string; existing: boolean };
+  /** Email : le lien de confirmation a été envoyé à cette adresse. */
+  linkSent?: { email: string };
+  /**
+   * Identité saisie, reportée à l'étape du code : c'est elle qui alimente la
+   * fiche client, créée seulement une fois le numéro prouvé.
+   */
+  profile?: { fullName: string; company: string | null };
 };
 
 /**
- * Inscription par numéro de téléphone, étape 1 : identité et numéro.
+ * Inscription par téléphone, étape 2 : le code reçu.
  *
- * Pas de mot de passe ici : il n'est défini qu'après validation du code reçu
- * par SMS (cf. `ClientPhoneActivateSchema`). Le SMS n'est en revanche envoyé
- * que sur un formulaire complet, pour qu'une simple saisie de numéro ne
- * déclenche pas d'envoi facturé.
- *
- * L'email est facultatif : sans lui le client ne reçoit pas les notifications
- * email et ne peut pas utiliser « mot de passe oublié » par email, ce que
- * l'UI signale explicitement.
+ * Le mot de passe est renvoyé par le navigateur (il ne quitte pas l'appareil
+ * du visiteur entre les deux étapes) : il est posé une fois le numéro prouvé,
+ * ce qui ne donne rien de plus que la réinitialisation par code.
  */
-export const ClientPhoneSignupSchema = z.object({
-  fullName: z
-    .string()
-    .trim()
-    .min(2, "Nom requis")
-    .max(120, "120 caractères maximum"),
+export const ClientSignupVerifyPhoneSchema = z.object({
   phone: PhoneSchema,
-  // Email facultatif : vide -> null, sinon il doit être valide.
-  email: z
-    .union([z.literal(""), z.string().trim().email("Email invalide")])
-    .optional()
-    .transform((v) => (v ? v : null)),
-  company: z
-    .string()
-    .trim()
-    .max(120, "120 caractères maximum")
-    .optional()
-    .or(z.literal(""))
-    .transform((v) => (v ? v : null)),
-  cgu: z.union([z.literal("on"), z.literal("true")]),
+  code: codeRule,
+  password: passwordRule,
+  fullName: fullNameRule,
+  company: companyRule,
 });
 
-export type ClientPhoneSignupInput = z.infer<typeof ClientPhoneSignupSchema>;
-
-export type ClientPhoneSignupState = {
-  errors?: Partial<
-    Record<
-      | "fullName"
-      | "phone"
-      | "email"
-      | "company"
-      | "cgu"
-      | "_form",
-      string[]
-    >
-  >;
-  /** Un code de confirmation a été envoyé par SMS. */
-  sent?: boolean;
-  phone?: string;
-  /**
-   * Le numéro appartient déjà à un compte de la plateforme (souvent : client
-   * d'un autre transitaire). L'étape 2 demandera alors le mot de passe
-   * EXISTANT de ce compte pour le rattacher à cet espace, et non un nouveau.
-   */
-  existing?: boolean;
-  /**
-   * Identité saisie à l'étape 1, reportée dans le formulaire de l'étape 2 :
-   * c'est elle qui alimente la fiche client au moment du rattachement, sans
-   * redemander au visiteur ce qu'il vient de saisir.
-   */
-  profile?: {
-    fullName: string;
-    email: string | null;
-    company: string | null;
-  };
+export type ClientSignupVerifyPhoneState = {
+  errors?: Partial<Record<"code" | "_form", string[]>>;
+  redirectTo?: string;
 };
 
-/**
- * Inscription par téléphone, étape 2 : code reçu + mot de passe.
- *
- * C'est ici que le mot de passe est défini, une fois la possession du numéro
- * prouvée par le code.
- */
-export const ClientPhoneActivateSchema = z
-  .object({
-    phone: PhoneSchema,
-    code: z
-      .string()
-      .trim()
-      .regex(/^\d{6}$/, "Code à 6 chiffres attendu"),
-    password: passwordRule,
-    confirm: z.string(),
-    // Reportés depuis l'étape 1 (champs cachés) : ils ne servent qu'à créer
-    // la fiche client si elle n'existe pas encore.
-    fullName: z
-      .string()
-      .trim()
-      .max(120, "120 caractères maximum")
-      .optional()
-      .transform((v) => (v ? v : null)),
-    email: z
-      .union([z.literal(""), z.string().trim().email("Email invalide")])
-      .optional()
-      .transform((v) => (v ? v : null)),
-  })
-  .refine((d) => d.password === d.confirm, {
-    message: "Les mots de passe ne correspondent pas",
-    path: ["confirm"],
-  });
-
-export type ClientPhoneActivateInput = z.infer<
-  typeof ClientPhoneActivateSchema
->;
-
-export type ClientPhoneActivateState = {
-  errors?: Partial<
-    Record<"code" | "password" | "confirm" | "_form", string[]>
-  >;
-  redirectTo?: string;
+/** Renvoi du code ou du lien de confirmation, depuis l'écran d'attente. */
+export type ClientSignupResendState = {
+  error?: string;
+  /** Horodatage du dernier envoi, pour relancer le compte à rebours. */
+  sentAt?: number;
 };
 
 /** Confirmation d'un code reçu par SMS, sans changement de mot de passe. */
 export const ClientPhoneConfirmSchema = z.object({
   phone: PhoneSchema,
-  code: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, "Code à 6 chiffres attendu"),
+  code: codeRule,
 });
 
 export const ClientForgotPasswordSchema = z.object({

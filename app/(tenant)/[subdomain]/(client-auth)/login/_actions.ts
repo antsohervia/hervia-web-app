@@ -60,6 +60,14 @@ export async function clientLoginAction(
 
   const supabase = await createSupabaseServer();
   const { data, error } = await supabase.auth.signInWithPassword(credentials);
+  // GoTrue ne renvoie ce code qu'après un mot de passe CORRECT : le préciser
+  // ne révèle rien à un tiers, et oriente le client vers le lien reçu.
+  if (error?.code === "email_not_confirmed") {
+    return {
+      error:
+        "Votre email n'est pas encore confirmé. Cliquez sur le lien de confirmation reçu par email.",
+    };
+  }
   if (error || !data.user) {
     return { error: GENERIC_LOGIN_ERROR };
   }

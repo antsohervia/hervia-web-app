@@ -106,6 +106,20 @@ export async function GET(
       await admin.auth.admin.updateUserById(user.id, { user_metadata: newMeta });
     }
 
+    // Membre qui s'est aussi inscrit comme client : le lien de confirmation
+    // reçu à l'inscription active sa fiche client, comme pour tout client.
+    if (!isAdminContext) {
+      const { data: memberClient } = await admin
+        .from("clients")
+        .select("id, status")
+        .eq("tenant_id", tenant.id)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (memberClient?.status === "pending_activation") {
+        await activateClient(memberClient.id as string);
+      }
+    }
+
     const stillNeedsSetup = Boolean(intendedRole) && !hasOAuthIdentity;
     const target = next ?? (stillNeedsSetup ? "/admin/setup" : "/admin");
     return NextResponse.redirect(new URL(target, origin));

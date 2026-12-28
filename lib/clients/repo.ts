@@ -478,7 +478,9 @@ export async function activateClient(clientId: string): Promise<void> {
   const admin = createSupabaseAdmin();
   const { error } = await admin
     .from("clients")
-    .update({ status: "active" })
+    // Appelé par /auth/callback après la vérification d'un lien reçu par
+    // email : l'adresse est désormais prouvée.
+    .update({ status: "active", email_verified: true })
     .eq("id", clientId);
   if (error) throw new Error(error.message);
 }

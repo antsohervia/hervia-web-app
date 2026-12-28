@@ -112,32 +112,36 @@ Que le client ait choisi son mot de passe lors de l'auto-inscription (US-C1.3) o
 ## US-C1.3 — S'inscrire et activer son compte
 
 **Priorité :** Must Have  
-**Statut :** 🟡 Partiel — auto-inscription + activation email + auto-connexion en place ; la notification du transitaire à l'activation reste à faire.
+**Statut :** 🟡 Partiel — auto-inscription par téléphone (code WhatsApp/SMS) ou email (lien de confirmation) en place ; la notification du transitaire à l'activation reste à faire.
 
 ### User story
 > En tant qu'importateur ou exportateur, je veux pouvoir créer moi-même mon compte client depuis le sous-domaine de mon transitaire et y accéder immédiatement, afin de ne pas dépendre du transitaire pour démarrer le suivi de mes marchandises.
 
 ### Contexte
-Pour fluidifier l'enrôlement, le client peut s'inscrire de manière autonome depuis la page de connexion du sous-domaine de son transitaire. Dès la soumission du formulaire, son compte est actif et il accède directement à son espace client (auto-connexion), sans lien d'activation. Cela évite la friction d'un appel ou email au transitaire pour obtenir un accès. En contrepartie, l'adresse email n'est pas vérifiée : c'est signalé au client (réglages) et au transitaire (liste des clients).
+Pour fluidifier l'enrôlement, le client peut s'inscrire de manière autonome depuis la page de connexion du sous-domaine de son transitaire, avec un numéro de téléphone OU un email. L'identifiant est toujours prouvé avant l'ouverture du compte : par un code reçu par WhatsApp ou SMS pour un numéro, par un lien de confirmation reçu par email pour une adresse email.
 
 ### Critères d'acceptation
 
 - [x] Un lien "Créer un compte" est disponible depuis la page de connexion (`[sous-domaine].trackapp.com/login`) et redirige vers `[sous-domaine].trackapp.com/signup`
 - [x] La page d'inscription affiche le logo, les couleurs et le nom du transitaire (marque blanche)
-- [x] Le formulaire demande : prénom + nom (ou raison sociale), adresse email, numéro de téléphone, mot de passe + confirmation, case "j'accepte les CGU"
+- [x] Le formulaire demande : nom complet, un champ unique « téléphone ou email » (détecté comme au login), mot de passe + confirmation, case "j'accepte les CGU"
 - [x] Champ optionnel : nom de la société
 - [x] Le mot de passe choisi doit respecter : minimum 8 caractères, au moins 1 chiffre, au moins 1 lettre (mêmes règles que US-C1.2)
-- [x] L'email est vérifié pour l'unicité dans le tenant (un email ne peut pas déjà être associé à un client du même transitaire)
-- [x] À la soumission du formulaire, le compte est créé directement en statut `active`, le client est automatiquement connecté et redirigé vers son tableau de bord (espace client) — aucun email d'activation
-- [x] L'email n'est pas vérifié (`clients.email_verified = false`) : un avertissement l'indique dans les réglages du client et un badge « Email non vérifié » dans la liste des clients du transitaire
-- [x] Si l'email est déjà utilisé sur la plateforme (client d'un autre transitaire), le mot de passe saisi doit être celui du compte existant, qui est alors rattaché à cet espace
+- [x] L'email ou le numéro est vérifié pour l'unicité dans le tenant (il ne peut pas déjà être associé à un client actif du même transitaire)
+- [x] Téléphone : un code à 6 chiffres est envoyé par WhatsApp (SMS en secours) ; sa validation active le compte, connecte le client et le redirige vers son tableau de bord. La fiche client n'est créée qu'à ce moment-là
+- [x] Email : un lien de confirmation (email aux couleurs du transitaire) est envoyé ; la fiche est en `pending_activation` jusqu'au clic, qui l'active (`email_verified = true`), connecte le client et le redirige vers son tableau de bord
+- [x] Un bouton permet de renvoyer le code ou l'email (après 60 s)
+- [x] Si l'email (confirmé) est déjà utilisé sur la plateforme (client d'un autre transitaire), le mot de passe saisi doit être celui du compte existant, qui est alors rattaché à cet espace sans nouveau lien
+- [x] Si le numéro est déjà utilisé sur la plateforme, le code suffit à prouver sa possession : le compte existant est rattaché et le mot de passe choisi devient le sien (le client en est prévenu)
 - [ ] Une notification (in-app + email récapitulatif) est envoyée au transitaire pour qu'il puisse rapprocher le compte de ses dossiers _(❌ pas encore déclenchée à l'activation)_
 - [x] La page d'inscription est responsive et utilisable sur mobile (écran 320px minimum)
 
 ### Règles métier
 
 - L'inscription se fait toujours dans le contexte d'un tenant : un compte est lié à un transitaire ; un client qui veut accéder à plusieurs transitaires doit créer un compte sur chaque sous-domaine
-- Une fiche `pending_activation` héritée de l'ancien parcours par lien est remplacée lors d'une nouvelle inscription avec le même email
+- Une nouvelle inscription avec un email ou un numéro dont la fiche est encore `pending_activation` reprend cette fiche et renvoie le lien ou le code
+- Une inscription par email jamais confirmée peut être reprise avec un autre mot de passe : seul le titulaire de la boîte mail pourra l'activer
+- Un compte d'équipe (admin ou membre, de cet espace ou d'un autre) peut aussi s'inscrire comme client avec le même email ou numéro ; dans son propre espace, il passe alors de /admin à l'espace client avec la même session
 - Le compte créé par auto-inscription est marqué comme tel dans la fiche client côté transitaire (badge "Auto-inscrit") pour le distinguer des comptes créés manuellement (US-E3.2)
 - Aucun changement de mot de passe n'est forcé après activation : le client a déjà choisi son mot de passe à l'inscription
 - L'auto-inscription pourra être désactivée par le transitaire depuis son espace d'administration en V2 — par défaut, elle est activée pour tous les tenants
