@@ -30,11 +30,15 @@ export default async function EditTenantPage({ params }: Props) {
     .maybeSingle();
 
   let adminEmail = "";
+  let adminPhone: string | null = null;
   if (member?.user_id) {
     const { data } = await admin.auth.admin.getUserById(
       member.user_id as string,
     );
     adminEmail = data?.user?.email ?? "";
+    // Supabase stocke `phone` sans le `+`.
+    const rawPhone = data?.user?.phone;
+    adminPhone = rawPhone ? `+${rawPhone.replace(/^\+/, "")}` : null;
   }
 
   return (
@@ -56,6 +60,7 @@ export default async function EditTenantPage({ params }: Props) {
           subdomain: tenant.subdomain,
           name: tenant.name,
           adminEmail,
+          adminPhone,
           status: tenant.status,
         }}
       />

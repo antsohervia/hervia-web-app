@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { UpdateTenantState } from "@/lib/validations/tenant";
+import { formatPhoneDisplay } from "@/lib/sms/phone";
 import { updateTenantAction } from "../_actions";
 
 export type EditTenantInitial = {
@@ -15,6 +16,8 @@ export type EditTenantInitial = {
   subdomain: string;
   name: string;
   adminEmail: string;
+  /** Numéro vérifié du compte administrateur, s'il en a un. */
+  adminPhone: string | null;
   status: "active" | "suspended" | "deleted";
 };
 
@@ -67,28 +70,45 @@ export function EditTenantForm({ tenant }: { tenant: EditTenantInitial }) {
         ) : null}
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="adminEmail">
-          Email de l&apos;administrateur entreprise{" "}
-          <span className="text-destructive">*</span>
-        </Label>
-        <Input
-          id="adminEmail"
-          name="adminEmail"
-          type="email"
-          defaultValue={tenant.adminEmail}
-          required
-        />
-        <p className="text-xs text-muted-foreground">
-          Modifier cette adresse transfère le rôle d&apos;administrateur principal
-          au nouveau compte (l&apos;ancien est conservé).
-        </p>
-        {state?.errors?.adminEmail?.[0] ? (
-          <p className="text-xs text-destructive">
-            {state.errors.adminEmail[0]}
+      {/* Administrateur créé par téléphone (sans email) : numéro affiché, pas
+          de champ email à remplir. */}
+      {!tenant.adminEmail && tenant.adminPhone ? (
+        <div className="space-y-2">
+          <Label>Téléphone de l&apos;administrateur entreprise</Label>
+          <Input
+            value={formatPhoneDisplay(tenant.adminPhone)}
+            readOnly
+            disabled
+          />
+          <p className="text-xs text-muted-foreground">
+            Compte créé par téléphone : l&apos;administrateur se connecte avec
+            ce numéro.
           </p>
-        ) : null}
-      </div>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <Label htmlFor="adminEmail">
+            Email de l&apos;administrateur entreprise{" "}
+            <span className="text-destructive">*</span>
+          </Label>
+          <Input
+            id="adminEmail"
+            name="adminEmail"
+            type="email"
+            defaultValue={tenant.adminEmail}
+            required
+          />
+          <p className="text-xs text-muted-foreground">
+            Modifier cette adresse transfère le rôle d&apos;administrateur
+            principal au nouveau compte (l&apos;ancien est conservé).
+          </p>
+          {state?.errors?.adminEmail?.[0] ? (
+            <p className="text-xs text-destructive">
+              {state.errors.adminEmail[0]}
+            </p>
+          ) : null}
+        </div>
+      )}
 
       <div className="flex items-center gap-3 pt-2">
         <Button type="submit" disabled={pending}>

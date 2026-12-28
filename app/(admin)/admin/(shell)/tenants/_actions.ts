@@ -13,6 +13,7 @@ import { setImpersonation, clearImpersonation, getImpersonation } from "@/lib/au
 import { env, isProduction } from "@/lib/env";
 import { logAudit } from "@/lib/audit/log";
 import { sendTenantInvitationEmail } from "@/lib/email/send";
+import { isClientAccount } from "@/lib/auth/account-kind";
 import {
   CreateTenantSchema,
   DEFAULT_TENANT_COUNTRY,
@@ -33,6 +34,180 @@ function tenantOrigin(subdomain: string): string {
     : `http://${subdomain}.${env.devHost}`;
 }
 
+type ProvisionedAdmin =
+  | {
+      userId: string;
+      /** Compte déjà inscrit (autre espace, client…) rattaché tel quel. */
+      existing: boolean;
+      /** Admin par email : lien d'accès (invitation ou lien magique). */
+      invitationLink?: string;
+    }
+  | {
+      error: string;
+      /** Champ du formulaire en cause, quand l'erreur porte sur la saisie. */
+      field?: "adminEmail" | "adminPhone";
+    };
+
+const CLIENT_ACCOUNT_ERROR = {
+  adminEmail:
+    "Cet email appartient à un compte client. Utilisez une autre adresse pour l'administrateur.",
+  adminPhone:
+    "Ce numéro appartient à un compte client. Utilisez un autre numéro pour l'administrateur.",
+} as const;
+
+/**
+ * Administrateur entreprise désigné par email.
+ *
+ * Un même compte peut administrer plusieurs espaces : l'appartenance vit dans
+ * `tenant_members`, rien dans les politiques RLS ne lit `app_metadata`. Un
+ * compte existant est donc rattaché, pas recréé — `generateLink({type:
+ * "invite"})` refuse d'ailleurs les comptes existants, d'où le lien magique
+ * (le callback tenant vérifie les deux types).
+ *
+ * Un compte CLIENT n'est en revanche jamais rattaché : client et équipe sont
+ * des entités indépendantes (cf. `lib/auth/account-kind.ts`).
+ *
+ * `app_metadata` d'un compte existant n'est jamais touché : il peut porter un
+ * rôle plateforme (super_admin…) qu'un `role: entreprise_admin` écraserait.
+ */
+async function provisionAdminByEmail(args: {
+  email: string;
+  tenantId: string;
+  tenantName: string;
+  subdomain: string;
+}): Promise<ProvisionedAdmin> {
+  const { email, tenantId, tenantName, subdomain } = args;
+  const admin = createSupabaseAdmin();
+  const redirectTo = `${tenantOrigin(subdomain)}/auth/callback`;
+
+  const { data: existingId, error: lookupErr } = await admin.rpc(
+    "get_user_id_by_email",
+    { p_email: email },
+  );
+  if (lookupErr) return { error: lookupErr.message };
+
+  if (existingId) {
+    const { data: found, error: getErr } = await admin.auth.admin.getUserById(
+      existingId as string,
+    );
+    if (getErr || !found?.user) {
+      return { error: getErr?.message ?? "Compte introuvable" };
+    }
+    const user = found.user;
+
+    if (await isClientAccount(user.id)) {
+      return { error: CLIENT_ACCOUNT_ERROR.adminEmail, field: "adminEmail" };
+    }
+
+    // `intended_role` (qui mène à /admin/setup) seulement si le compte n'a
+    // encore aucun moyen de connexion, sinon son mot de passe serait écrasé.
+    const metadata: Record<string, unknown> = {
+      ...(user.user_metadata ?? {}),
+      tenant_id: tenantId,
+      tenant_name: tenantName,
+    };
+    if (!user.email_confirmed_at) metadata.intended_role = "entreprise_admin";
+    await admin.auth.admin.updateUserById(user.id, { user_metadata: metadata });
+
+    const { data: linkData, error: linkErr } =
+      await admin.auth.admin.generateLink({
+        type: "magiclink",
+        email,
+        options: { redirectTo },
+      });
+    if (linkErr || !linkData?.properties?.hashed_token) {
+      return { error: `Échec de l'invitation: ${linkErr?.message ?? "inconnu"}` };
+    }
+    return {
+      userId: user.id,
+      existing: true,
+      invitationLink: `${redirectTo}?token_hash=${linkData.properties.hashed_token}&type=magiclink`,
+    };
+  }
+
+  const inviteMetadata = {
+    tenant_id: tenantId,
+    intended_role: "entreprise_admin",
+    tenant_name: tenantName,
+  };
+  const { data: linkData, error: invErr } =
+    await admin.auth.admin.generateLink({
+      type: "invite",
+      email,
+      options: { redirectTo, data: inviteMetadata },
+    });
+  if (invErr || !linkData?.user || !linkData.properties?.hashed_token) {
+    return { error: `Échec de l'invitation: ${invErr?.message ?? "inconnu"}` };
+  }
+
+  await admin.auth.admin.updateUserById(linkData.user.id, {
+    user_metadata: inviteMetadata,
+    app_metadata: { role: "entreprise_admin", tenant_id: tenantId },
+  });
+
+  // action_link passe par le serveur Supabase et redirige selon la config PKCE
+  // (code sans verifier ou fragments de hash), les deux échouent dans le callback.
+  // On construit le lien directement avec hashed_token pour que verifyOtp()
+  // soit appelé sans détour via Supabase.
+  return {
+    userId: linkData.user.id,
+    existing: false,
+    invitationLink: `${redirectTo}?token_hash=${linkData.properties.hashed_token}&type=invite`,
+  };
+}
+
+/**
+ * Administrateur entreprise désigné par numéro (E.164).
+ *
+ * Compte d'équipe existant : rattaché tel quel, il se connecte à ce nouvel espace avec
+ * ses identifiants habituels (mot de passe ou code). Sinon le compte est créé
+ * sans email ni mot de passe, numéro marqué confirmé d'office : c'est ce qui
+ * autorise la connexion par code, et la possession réelle est prouvée à la
+ * première connexion, le mot de passe ne pouvant être créé qu'après validation
+ * d'un code reçu sur ce numéro. Pas d'`intended_role` : il pilote le parcours
+ * `/admin/setup` de l'invitation par email, sans objet ici. Un compte client
+ * n'est jamais rattaché, comme pour l'email.
+ */
+async function provisionAdminByPhone(args: {
+  phone: string;
+  tenantId: string;
+  tenantName: string;
+  subdomain: string;
+}): Promise<ProvisionedAdmin> {
+  const { phone, tenantId, tenantName, subdomain } = args;
+  const admin = createSupabaseAdmin();
+
+  const { data: existingId, error: lookupErr } = await admin.rpc(
+    "get_user_id_by_phone",
+    { p_phone: phone },
+  );
+  if (lookupErr) return { error: lookupErr.message };
+  if (existingId) {
+    if (await isClientAccount(existingId as string)) {
+      return { error: CLIENT_ACCOUNT_ERROR.adminPhone, field: "adminPhone" };
+    }
+    return { userId: existingId as string, existing: true };
+  }
+
+  const { data: created, error: createErr } =
+    await admin.auth.admin.createUser({
+      phone,
+      phone_confirm: true,
+      user_metadata: {
+        tenant_id: tenantId,
+        tenant_name: tenantName,
+        tenant_subdomain: subdomain,
+      },
+      app_metadata: { role: "entreprise_admin", tenant_id: tenantId },
+    });
+  if (createErr || !created?.user) {
+    return {
+      error: `Échec de la création du compte: ${createErr?.message ?? "inconnu"}`,
+    };
+  }
+  return { userId: created.user.id, existing: false };
+}
+
 export async function createTenantAction(
   _prev: CreateTenantState | undefined,
   formData: FormData,
@@ -43,7 +218,8 @@ export async function createTenantAction(
     const tree = parsed.error.flatten();
     return { errors: tree.fieldErrors as CreateTenantState["errors"] };
   }
-  const { name, subdomain, adminEmail } = parsed.data;
+  const input = parsed.data;
+  const { name, subdomain } = input;
   const country = DEFAULT_TENANT_COUNTRY;
   const defaultCurrency = DEFAULT_TENANT_CURRENCY;
   const admin = createSupabaseAdmin();
@@ -81,45 +257,22 @@ export async function createTenantAction(
     return { errors: { _form: [tErr?.message ?? "Échec création tenant"] } };
   }
 
-  const callbackUrl = `${tenantOrigin(subdomain)}/auth/callback`;
-  const { data: linkData, error: invErr } =
-    await admin.auth.admin.generateLink({
-      type: "invite",
-      email: adminEmail,
-      options: {
-        redirectTo: callbackUrl,
-        data: {
-          tenant_id: tenant.id,
-          intended_role: "entreprise_admin",
-          tenant_name: name,
-        },
-      },
-    });
+  const target = { tenantId: tenant.id, tenantName: name, subdomain };
+  const provisioned =
+    input.adminContact === "email"
+      ? await provisionAdminByEmail({ ...target, email: input.adminEmail })
+      : await provisionAdminByPhone({ ...target, phone: input.adminPhone });
 
-  if (invErr || !linkData?.user) {
+  if ("error" in provisioned) {
     await admin.from("tenants").delete().eq("id", tenant.id);
     return {
-      errors: {
-        _form: [`Échec de l'invitation: ${invErr?.message ?? "inconnu"}`],
-      },
+      errors: { [provisioned.field ?? "_form"]: [provisioned.error] },
     };
   }
 
-  await admin.auth.admin.updateUserById(linkData.user.id, {
-    user_metadata: {
-      tenant_id: tenant.id,
-      intended_role: "entreprise_admin",
-      tenant_name: name,
-    },
-    app_metadata: {
-      role: "entreprise_admin",
-      tenant_id: tenant.id,
-    },
-  });
-
   await admin.from("tenant_members").insert({
     tenant_id: tenant.id,
-    user_id: linkData.user.id,
+    user_id: provisioned.userId,
     role: "entreprise_admin",
     invited_by: session.user.id,
   });
@@ -129,25 +282,43 @@ export async function createTenantAction(
     actor_email: session.user.email,
     action: "tenant.create",
     tenant_id: tenant.id,
-    payload: { name, subdomain, adminEmail, country, defaultCurrency },
-  });
-
-  // action_link passe par le serveur Supabase et redirige selon la config PKCE
-  // (code sans verifier ou fragments de hash), les deux échouent dans le callback.
-  // On construit le lien directement avec hashed_token pour que verifyOtp()
-  // soit appelé sans détour via Supabase.
-  const invitationLink = `${callbackUrl}?token_hash=${linkData.properties.hashed_token}&type=invite`;
-
-  await sendTenantInvitationEmail({
-    toEmail: adminEmail,
-    tenantName: name,
-    invitationLink,
+    payload: {
+      name,
+      subdomain,
+      adminContact: input.adminContact,
+      ...(input.adminContact === "email"
+        ? { adminEmail: input.adminEmail }
+        : { adminPhone: input.adminPhone }),
+      adminExistingAccount: provisioned.existing,
+      country,
+      defaultCurrency,
+    },
   });
 
   revalidatePath("/admin/tenants");
   revalidatePath("/admin/dashboard");
+
+  if (input.adminContact === "email") {
+    if (provisioned.invitationLink) {
+      await sendTenantInvitationEmail({
+        toEmail: input.adminEmail,
+        tenantName: name,
+        invitationLink: provisioned.invitationLink,
+      });
+    }
+    return {
+      invitationLink: provisioned.invitationLink,
+      existingAccount: provisioned.existing,
+      tenantId: tenant.id,
+    };
+  }
+
+  // Aucun message envoyé : le seul gabarit WhatsApp/SMS disponible est celui
+  // du code OTP. Le super-admin transmet lui-même le lien de connexion.
   return {
-    invitationLink,
+    loginUrl: `${tenantOrigin(subdomain)}/admin/login`,
+    adminPhone: input.adminPhone,
+    existingAccount: provisioned.existing,
     tenantId: tenant.id,
   };
 }
@@ -375,38 +546,42 @@ export async function updateTenantAction(
     oldAdminEmail = oldUser?.user?.email ?? null;
   }
 
+  // `adminEmail` est absent quand l'administrateur a été créé par téléphone :
+  // le formulaire ne propose alors pas de le changer.
   const emailChanged =
-    !!oldAdminEmail && oldAdminEmail.toLowerCase() !== adminEmail.toLowerCase();
+    !!oldAdminEmail &&
+    !!adminEmail &&
+    oldAdminEmail.toLowerCase() !== adminEmail.toLowerCase();
 
-  if (emailChanged) {
-    const { data: invited, error: invErr } =
-      await admin.auth.admin.inviteUserByEmail(adminEmail, {
-        redirectTo: `${tenantOrigin(tenant.subdomain as string)}/auth/callback`,
-        data: {
-          tenant_id: tenantId,
-          intended_role: "entreprise_admin",
-          tenant_name: name,
-        },
-      });
-    if (invErr || !invited?.user) {
+  if (emailChanged && adminEmail) {
+    // Le nouvel administrateur peut déjà avoir un compte (il dirige un autre
+    // espace, par exemple) : il est alors rattaché, pas recréé.
+    const provisioned = await provisionAdminByEmail({
+      email: adminEmail,
+      tenantId,
+      tenantName: name,
+      subdomain: tenant.subdomain as string,
+    });
+    if ("error" in provisioned) {
       return {
-        errors: {
-          _form: [`Échec de l'invitation: ${invErr?.message ?? "inconnu"}`],
-        },
+        errors: provisioned.field
+          ? { adminEmail: [provisioned.error] }
+          : { _form: [provisioned.error] },
       };
     }
-    await admin.auth.admin.updateUserById(invited.user.id, {
-      app_metadata: {
-        role: "entreprise_admin",
-        tenant_id: tenantId,
-      },
-    });
+    if (provisioned.invitationLink) {
+      await sendTenantInvitationEmail({
+        toEmail: adminEmail,
+        tenantName: name,
+        invitationLink: provisioned.invitationLink,
+      });
+    }
     // Le précédent administrateur n'est pas supprimé : on transfère uniquement
     // le rôle d'administrateur principal vers le nouveau compte.
     await admin.from("tenant_members").upsert(
       {
         tenant_id: tenantId,
-        user_id: invited.user.id,
+        user_id: provisioned.userId,
         role: "entreprise_admin",
         invited_by: session.user.id,
       },

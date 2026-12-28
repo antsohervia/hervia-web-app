@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { isKnownCurrency } from "@/lib/reference/geo";
+import { PhoneSchema } from "@/lib/validations/phone";
 
 export const RESERVED_SUBDOMAINS = [
   "www",
@@ -50,7 +51,7 @@ export const CurrencyCodeSchema = z
   .regex(/^[A-Z]{3}$/, "Code devise ISO sur 3 lettres")
   .refine(isKnownCurrency, "Devise inconnue");
 
-export const CreateTenantSchema = z.object({
+const CreateTenantBaseSchema = z.object({
   name: z.string().trim().min(2, "Au moins 2 caractères").max(80),
   subdomain: z
     .string()
@@ -66,10 +67,40 @@ export const CreateTenantSchema = z.object({
       (s) => !(RESERVED_SUBDOMAINS as readonly string[]).includes(s),
       "Ce sous-domaine est réservé",
     ),
-  adminEmail: z.email("Email invalide"),
 });
 
+/**
+ * Moyen d'identification de l'administrateur entreprise créé avec le tenant :
+ * - `email` : invitation par lien (72 h), le mot de passe est choisi sur
+ *   `/admin/setup` ;
+ * - `phone` : compte créé avec ce numéro, sans mot de passe ni email. À sa
+ *   première connexion sur `/admin/login`, il reçoit un code (WhatsApp, sinon
+ *   SMS) pour créer son mot de passe, ou continue à se connecter par code.
+ *
+ * Dans les deux cas, un compte déjà inscrit avec cet email ou ce numéro est
+ * rattaché au nouvel espace : un même compte peut diriger plusieurs espaces.
+ */
+export const TENANT_ADMIN_CONTACTS = ["email", "phone"] as const;
+export type TenantAdminContact = (typeof TENANT_ADMIN_CONTACTS)[number];
+
+export const CreateTenantSchema = z.discriminatedUnion("adminContact", [
+  CreateTenantBaseSchema.extend({
+    adminContact: z.literal("email"),
+    adminEmail: z.email("Email invalide"),
+  }),
+  CreateTenantBaseSchema.extend({
+    adminContact: z.literal("phone"),
+    adminPhone: PhoneSchema,
+  }),
+]);
+
 export type CreateTenantInput = z.infer<typeof CreateTenantSchema>;
+type CreateTenantField =
+  | "name"
+  | "subdomain"
+  | "adminContact"
+  | "adminEmail"
+  | "adminPhone";
 
 export const SuspendTenantSchema = z.object({
   tenantId: z.uuid(),
@@ -90,7 +121,9 @@ export type DeleteTenantInput = z.infer<typeof DeleteTenantSchema>;
 export const UpdateTenantSchema = z.object({
   tenantId: z.uuid(),
   name: z.string().trim().min(2, "Au moins 2 caractères").max(80),
-  adminEmail: z.email("Email invalide"),
+  // Absent pour un administrateur créé par téléphone (pas d'email) : le
+  // formulaire n'affiche alors pas le champ.
+  adminEmail: z.email("Email invalide").optional(),
 });
 
 export type UpdateTenantInput = z.infer<typeof UpdateTenantSchema>;
@@ -106,11 +139,21 @@ export type UpdateTenantCurrencyState = {
 };
 
 export type CreateTenantState = {
-  errors?: Partial<Record<keyof CreateTenantInput, string[]>> & {
+  errors?: Partial<Record<CreateTenantField, string[]>> & {
     _form?: string[];
   };
   suggestions?: string[];
+  /** Admin par email : lien d'invitation, aussi envoyé par email. */
   invitationLink?: string;
+  /** Admin par téléphone : page de connexion à lui transmettre. */
+  loginUrl?: string;
+  /** Admin par téléphone : numéro E.164 du compte. */
+  adminPhone?: string;
+  /**
+   * L'email ou le numéro appartenait déjà à un compte (qui dirige un autre
+   * espace, par exemple) : ce compte a été rattaché au nouvel espace.
+   */
+  existingAccount?: boolean;
   tenantId?: string;
   ok?: boolean;
 };

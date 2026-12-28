@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type HTMLAttributes, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -9,12 +9,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { formatPhoneDisplay } from "@/lib/sms/phone";
 import { createTenantAction } from "../_actions";
-import type { CreateTenantState } from "@/lib/validations/tenant";
+import type {
+  CreateTenantState,
+  TenantAdminContact,
+} from "@/lib/validations/tenant";
 
 export function CreateTenantForm() {
   const router = useRouter();
   const [copied, setCopied] = useState(false);
+  const [adminContact, setAdminContact] = useState<TenantAdminContact>("email");
   const [state, action, pending] = useActionState<
     CreateTenantState,
     FormData
@@ -26,14 +32,57 @@ export function CreateTenantForm() {
     }
   }, [state]);
 
-  if (state?.invitationLink && state?.tenantId) {
+  const successLink = state?.invitationLink ?? state?.loginUrl;
+  if (successLink && state?.tenantId) {
+    const byPhone = Boolean(state.loginUrl);
     return (
       <InvitationSuccess
-        link={state.invitationLink}
-        tenantId={state.tenantId}
+        link={successLink}
+        message={
+          byPhone ? (
+            state.existingAccount ? (
+              <>
+                Tenant créé. Le numéro{" "}
+                <strong>{formatPhoneDisplay(state.adminPhone)}</strong> avait
+                déjà un compte : il a été rattaché à ce nouvel espace.
+                L&apos;administrateur s&apos;y connecte avec ses identifiants
+                habituels (mot de passe ou code). Aucun message ne lui a été
+                envoyé.
+              </>
+            ) : (
+              <>
+                Tenant créé. Transmettez ce lien à l&apos;administrateur : il se
+                connecte avec le numéro{" "}
+                <strong>{formatPhoneDisplay(state.adminPhone)}</strong> et
+                reçoit un code par WhatsApp ou SMS pour créer son mot de passe.
+                Aucun message ne lui a été envoyé.
+              </>
+            )
+          ) : state.existingAccount ? (
+            <>
+              Tenant créé. Cet email avait déjà un compte : il a été rattaché à
+              ce nouvel espace et un email d&apos;accès lui a été envoyé. Copiez
+              aussi ce lien pour le partager via un autre canal.
+            </>
+          ) : (
+            <>
+              Tenant créé. Un email d&apos;invitation a été envoyé. Copiez aussi
+              ce lien pour le partager via un autre canal (Messenger, WhatsApp,
+              etc.).
+            </>
+          )
+        }
+        linkLabel={byPhone ? "Lien de connexion" : "Lien d'invitation"}
+        linkHelp={
+          byPhone
+            ? "Page de connexion de l'espace, réutilisable à chaque connexion."
+            : state.existingAccount
+              ? "Ce lien est à usage unique et expire rapidement ; ensuite, l'administrateur se connecte normalement depuis la page de connexion de l'espace."
+              : "Ce lien est à usage unique et expire dans 72 heures."
+        }
         copied={copied}
         onCopy={() => {
-          navigator.clipboard.writeText(state.invitationLink!);
+          navigator.clipboard.writeText(successLink);
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
         }}
@@ -67,14 +116,45 @@ export function CreateTenantForm() {
         suggestions={state?.suggestions}
       />
 
-      <Field
-        name="adminEmail"
-        type="email"
-        label="Email de l'administrateur entreprise"
-        required
-        errors={state?.errors?.adminEmail}
-        helper="Un email d'invitation (lien valable 72h) sera envoyé à cette adresse."
-      />
+      <div className="space-y-3">
+        <Label>Identifiant de l&apos;administrateur entreprise</Label>
+        <input type="hidden" name="adminContact" value={adminContact} />
+        <Tabs
+          value={adminContact}
+          onValueChange={(v) => setAdminContact(v as TenantAdminContact)}
+        >
+          <TabsList className="w-full sm:w-fit">
+            <TabsTrigger value="email">Email</TabsTrigger>
+            <TabsTrigger value="phone">Téléphone</TabsTrigger>
+          </TabsList>
+
+          {/* Seul l'onglet actif est monté : son champ est le seul envoyé. */}
+          <TabsContent value="email" className="pt-2">
+            <Field
+              name="adminEmail"
+              type="email"
+              label="Email de l'administrateur entreprise"
+              required
+              errors={state?.errors?.adminEmail}
+              helper="Un email d'accès sera envoyé à cette adresse. Si elle a déjà un compte (autre espace), il est rattaché à ce nouvel espace."
+            />
+          </TabsContent>
+
+          <TabsContent value="phone" className="pt-2">
+            <Field
+              name="adminPhone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="off"
+              placeholder="034 00 000 00"
+              label="Téléphone de l'administrateur entreprise"
+              required
+              errors={state?.errors?.adminPhone}
+              helper="Aucun message n'est envoyé à la création : vous lui transmettez le lien de connexion. Si ce numéro a déjà un compte (autre espace), il est rattaché ; sinon, à sa première connexion, il reçoit un code par WhatsApp ou SMS pour créer son mot de passe."
+            />
+          </TabsContent>
+        </Tabs>
+      </div>
 
       <div className="flex items-center gap-3 pt-2">
         <Button type="submit" disabled={pending}>
@@ -90,13 +170,17 @@ export function CreateTenantForm() {
 
 function InvitationSuccess({
   link,
-  tenantId,
+  message,
+  linkLabel,
+  linkHelp,
   copied,
   onCopy,
   onViewTenant,
 }: {
   link: string;
-  tenantId: string;
+  message: ReactNode;
+  linkLabel: string;
+  linkHelp: string;
   copied: boolean;
   onCopy: () => void;
   onViewTenant: () => void;
@@ -104,14 +188,11 @@ function InvitationSuccess({
   return (
     <div className="space-y-5 max-w-xl">
       <Alert>
-        <AlertDescription>
-          Tenant créé. Un email d&apos;invitation a été envoyé. Copiez aussi ce lien
-          pour le partager via un autre canal (Messenger, WhatsApp, etc.).
-        </AlertDescription>
+        <AlertDescription>{message}</AlertDescription>
       </Alert>
 
       <div className="space-y-2">
-        <Label>Lien d&apos;invitation</Label>
+        <Label>{linkLabel}</Label>
         <div className="flex gap-2">
           <Input
             readOnly
@@ -123,9 +204,7 @@ function InvitationSuccess({
             {copied ? "Copié !" : "Copier"}
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Ce lien est à usage unique et expire dans 72 heures.
-        </p>
+        <p className="text-xs text-muted-foreground">{linkHelp}</p>
       </div>
 
       <Button onClick={onViewTenant} className="w-full sm:w-auto">
@@ -144,6 +223,9 @@ function Field({
   errors,
   suggestions,
   autoCapitalize,
+  inputMode,
+  autoComplete,
+  placeholder,
 }: {
   name: string;
   label: string;
@@ -153,6 +235,9 @@ function Field({
   errors?: string[];
   suggestions?: string[];
   autoCapitalize?: string;
+  inputMode?: HTMLAttributes<HTMLInputElement>["inputMode"];
+  autoComplete?: string;
+  placeholder?: string;
 }) {
   return (
     <div className="space-y-2">
@@ -166,6 +251,9 @@ function Field({
         type={type}
         required={required}
         autoCapitalize={autoCapitalize}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
+        placeholder={placeholder}
       />
       {helper ? (
         <p className="text-xs text-muted-foreground">{helper}</p>
