@@ -23,7 +23,6 @@ import {
   verifyAdminOtpAction,
   verifyAdminPasswordCreationOtpAction,
   type LoginState,
-  type OtpRequestState,
   type PhoneIdentifyState,
 } from "./_actions";
 import { createSupabaseBrowser } from "@/lib/supabase/client";
@@ -39,14 +38,19 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 /**
  * - `identify` : saisie de l'email ou du numéro ;
- * - `password` : mot de passe (email, ou numéro d'un compte qui en a un) ;
- * - `code` : connexion par code, choisie à la place du mot de passe ;
+ * - `code` : numéro saisi, le code est envoyé d'office ;
+ * - `password` : email, ou numéro dont la connexion par code a échoué ;
  * - `create` : numéro d'un compte sans mot de passe, le code envoyé mène à
  *   sa création.
  */
 type Step =
   | { kind: "identify" }
-  | { kind: "password"; identifier: string; phone: string | null }
+  | {
+      kind: "password";
+      identifier: string;
+      phone: string | null;
+      notice?: string;
+    }
   | { kind: "code"; phone: string }
   | { kind: "create"; phone: string };
 
@@ -72,10 +76,6 @@ export function LoginForm({
     identifyAdminPhoneAction,
     {} as PhoneIdentifyState,
   );
-  const [codeState, submitCodeRequest, codePending] = useActionState(
-    requestAdminOtpAction,
-    {} as OtpRequestState,
-  );
 
   const [oauthPending, setOauthPending] = useState(false);
   const [oauthError, setOauthError] = useState<string | null>(null);
@@ -85,22 +85,14 @@ export function LoginForm({
   const [seenPhoneState, setSeenPhoneState] = useState(phoneState);
   if (phoneState !== seenPhoneState) {
     setSeenPhoneState(phoneState);
-    if (phoneState.step === "password" && phoneState.phone) {
-      setStep({
-        kind: "password",
-        identifier: formatPhoneDisplay(phoneState.phone),
-        phone: phoneState.phone,
-      });
-    } else if (phoneState.step === "create" && phoneState.phone) {
-      setStep({ kind: "create", phone: phoneState.phone });
-    }
-  }
-
-  const [seenCodeState, setSeenCodeState] = useState(codeState);
-  if (codeState !== seenCodeState) {
-    setSeenCodeState(codeState);
-    if (codeState.sent && codeState.phone) {
-      setStep({ kind: "code", phone: codeState.phone });
+    if (phoneState.phone) {
+      if (phoneState.step === "code") {
+        setStep({ kind: "code", phone: phoneState.phone });
+      } else if (phoneState.step === "create") {
+        setStep({ kind: "create", phone: phoneState.phone });
+      } else if (phoneState.step === "password") {
+        setStep(passwordStepForPhone(phoneState.phone, phoneState.notice));
+      }
     }
   }
 
@@ -128,7 +120,7 @@ export function LoginForm({
   }
 
   // Un email passe directement au mot de passe ; un numéro part au serveur,
-  // qui sait si le compte a déjà un mot de passe.
+  // qui envoie aussitôt le code.
   function handleIdentify(e: FormEvent<HTMLFormElement>) {
     const raw = String(new FormData(e.currentTarget).get("identifier") ?? "");
     setIdentifierDraft(raw);
@@ -165,13 +157,24 @@ export function LoginForm({
   }
 
   if (step.kind === "code") {
+    const phone = step.phone;
     return (
       <Card>
         <PhoneOtpForm
           subdomain={subdomain}
-          initialRequestState={{ sent: true, phone: step.phone }}
+          initialRequestState={{ sent: true, phone }}
           requestAction={requestAdminOtpAction}
           verifyAction={verifyAdminOtpAction}
+          fallback={
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 w-full"
+              onClick={() => setStep(passwordStepForPhone(phone))}
+            >
+              Se connecter avec un mot de passe
+            </Button>
+          }
         />
       </Card>
     );
@@ -182,6 +185,11 @@ export function LoginForm({
       <Card>
         <form action={submitLogin} className="space-y-4">
           <input type="hidden" name="subdomain" value={subdomain} />
+          {step.notice && !loginState?.error ? (
+            <Alert>
+              <AlertDescription>{step.notice}</AlertDescription>
+            </Alert>
+          ) : null}
           {loginState?.error ? (
             <Alert variant="destructive">
               <AlertDescription>{loginState.error}</AlertDescription>
@@ -247,26 +255,6 @@ export function LoginForm({
             {loginPending ? "Connexion…" : "Se connecter"}
           </Button>
         </form>
-
-        {step.phone ? (
-          <form action={submitCodeRequest} className="space-y-2">
-            <input type="hidden" name="subdomain" value={subdomain} />
-            <input type="hidden" name="phone" value={step.phone} />
-            {codeState?.error ? (
-              <Alert variant="destructive">
-                <AlertDescription>{codeState.error}</AlertDescription>
-              </Alert>
-            ) : null}
-            <Button
-              type="submit"
-              variant="outline"
-              disabled={codePending || loginPending}
-              className="h-11 w-full"
-            >
-              {codePending ? "Envoi…" : "Recevoir un code à la place"}
-            </Button>
-          </form>
-        ) : null}
       </Card>
     );
   }
@@ -322,8 +310,8 @@ export function LoginForm({
             required
           />
           <p className="text-xs text-muted-foreground">
-            Par téléphone, utilisez le numéro associé à votre compte. Première
-            connexion ? Vous recevrez un code pour créer votre mot de passe.
+            Par téléphone, utilisez le numéro associé à votre compte : un code
+            vous est envoyé directement par WhatsApp ou SMS.
           </p>
         </div>
 
@@ -332,11 +320,20 @@ export function LoginForm({
           disabled={phonePending || oauthPending}
           className="h-11 w-full"
         >
-          {phonePending ? "Vérification…" : "Continuer"}
+          {phonePending ? "Envoi du code…" : "Continuer"}
         </Button>
       </form>
     </Card>
   );
+}
+
+function passwordStepForPhone(phone: string, notice?: string): Step {
+  return {
+    kind: "password",
+    identifier: formatPhoneDisplay(phone),
+    phone,
+    notice,
+  };
 }
 
 function Card({ children }: { children: ReactNode }) {

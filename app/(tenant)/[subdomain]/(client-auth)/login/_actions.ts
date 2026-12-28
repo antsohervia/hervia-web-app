@@ -22,11 +22,12 @@ import {
 const GENERIC_LOGIN_ERROR = "Identifiant ou mot de passe incorrect";
 
 /**
- * Login client par mot de passe : email OU téléphone.
+ * Login client par mot de passe : email, ou numéro dont la connexion par code
+ * a échoué.
  *
- * L'autre voie est le code à usage unique (WhatsApp ou SMS), cf.
- * `clientOtpRequestAction` / `clientOtpVerifyAction`. Les deux passent par la
- * même garde d'appartenance (`checkTenantClientAccess`).
+ * Un numéro passe d'abord par le code à usage unique (WhatsApp ou SMS), cf.
+ * `clientLoginIdentifyPhoneAction` / `clientOtpVerifyAction`. Les deux voies
+ * passent par la même garde d'appartenance (`checkTenantClientAccess`).
  */
 export async function clientLoginAction(
   _prev: ClientLoginState | undefined,
@@ -78,7 +79,21 @@ export async function clientLoginAction(
 }
 
 /**
- * Login par code, étape 1 : envoi du code (WhatsApp, sinon SMS).
+ * Login par numéro : le code est envoyé dès la saisie du numéro dans le champ
+ * « email ou téléphone » (champ `identifier`), sans passer par le mot de passe.
+ */
+export async function clientLoginIdentifyPhoneAction(
+  prev: ClientPhoneResetState | undefined,
+  formData: FormData,
+): Promise<ClientPhoneResetState> {
+  const data = new FormData();
+  data.set("subdomain", String(formData.get("subdomain") ?? ""));
+  data.set("phone", String(formData.get("identifier") ?? ""));
+  return clientPhoneResetRequestAction(prev, data);
+}
+
+/**
+ * Login par code : (r)envoi du code (WhatsApp, sinon SMS).
  *
  * Même règle que la réinitialisation par téléphone : le code ne part qu'à un
  * client actif de CET espace dont le numéro est vérifié, et la réponse est

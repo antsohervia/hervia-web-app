@@ -15,11 +15,12 @@ import { PasswordLoginSchema } from "@/lib/validations/login-identifier";
  * (`auth.users.phone`, rattaché depuis les réglages) :
  *
  * - email → mot de passe (`loginAction`) ;
- * - numéro → `identifyAdminPhoneAction` aiguille :
- *   - compte avec mot de passe → mot de passe, ou code à la place
- *     (`requestAdminOtpAction` puis `verifyAdminOtpAction`) ;
- *   - compte sans mot de passe → un code est envoyé, sa validation ouvre la
- *     session et mène à la création du mot de passe
+ * - numéro → `identifyAdminPhoneAction` envoie aussitôt un code :
+ *   - compte avec mot de passe → le code ouvre la session
+ *     (`verifyAdminOtpAction`, renvoi par `requestAdminOtpAction`). Le mot de
+ *     passe n'est proposé qu'en secours, si la connexion par code échoue ;
+ *   - compte sans mot de passe → la validation du code ouvre la session et
+ *     mène à la création du mot de passe
  *     (`verifyAdminPasswordCreationOtpAction`).
  *
  * Toutes les voies passent par la même garde d'appartenance
@@ -149,22 +150,27 @@ async function sendLoginCode(
 export type PhoneIdentifyState = {
   error?: string;
   /**
-   * `password` : demander le mot de passe.
+   * `code` : un code vient d'être envoyé pour se connecter.
    * `create` : un code vient d'être envoyé pour créer le mot de passe.
+   * `password` : le code n'a pas pu partir, repli sur le mot de passe.
    */
-  step?: "password" | "create";
+  step?: "code" | "create" | "password";
   /** Numéro normalisé, renvoyé au client pour l'étape suivante. */
   phone?: string;
+  /** Explication affichée avec l'étape (ex. envoi du code impossible). */
+  notice?: string;
 };
 
 /**
- * Aiguillage d'un membre qui s'identifie par son numéro.
+ * Aiguillage d'un membre qui s'identifie par son numéro : le code est envoyé
+ * directement, sans passer par le mot de passe.
  *
- * Un numéro inconnu (ou hors de cet espace) est traité comme un compte avec
- * mot de passe : aucun message n'est envoyé (chaque envoi est facturé) et la
- * tentative échoue ensuite sur le message générique. Seul un membre SANS mot de
- * passe est donc distinguable — compromis assumé, puisque c'est précisément à
- * lui qu'il faut envoyer un code pour qu'il puisse entrer.
+ * Un numéro inconnu (ou hors de cet espace) reçoit la même réponse qu'un
+ * compte avec mot de passe (`code`), mais aucun message n'est envoyé (chaque
+ * envoi est facturé) et la vérification échoue ensuite sur « Code invalide ».
+ * Seul un membre SANS mot de passe est distinguable (`create`) — compromis
+ * assumé, puisque c'est précisément à lui qu'il faut faire créer un mot de
+ * passe.
  */
 export async function identifyAdminPhoneAction(
   _prev: PhoneIdentifyState | undefined,
@@ -181,23 +187,37 @@ export async function identifyAdminPhoneAction(
     return { error: "Espace indisponible" };
   }
 
-  const askPassword: PhoneIdentifyState = { step: "password", phone };
+  const codeSent: PhoneIdentifyState = { step: "code", phone };
 
   const member = await findTenantMemberByPhone(phone, tenant.id);
   if ("error" in member) return { error: member.error };
-  if (!member.userId) return askPassword;
+  if (!member.userId) return codeSent;
 
   const hasPassword = await userHasPassword(member.userId);
   if (hasPassword === null) return { error: SERVICE_UNAVAILABLE };
-  if (hasPassword) return askPassword;
 
   const sent = await sendLoginCode(phone, subdomain);
-  if (sent === "rate_limited") return { error: TOO_MANY_REQUESTS };
-  if (sent === "failed") {
-    return { error: "Le code n'a pas pu être envoyé. Réessayez." };
+  if (sent !== "sent") {
+    // Sans mot de passe, le code est la seule porte : il faut réessayer.
+    if (!hasPassword) {
+      return {
+        error:
+          sent === "rate_limited"
+            ? TOO_MANY_REQUESTS
+            : "Le code n'a pas pu être envoyé. Réessayez.",
+      };
+    }
+    return {
+      step: "password",
+      phone,
+      notice:
+        sent === "rate_limited"
+          ? "Trop de codes demandés. Connectez-vous avec votre mot de passe."
+          : "Le code n'a pas pu être envoyé. Connectez-vous avec votre mot de passe.",
+    };
   }
 
-  return { step: "create", phone };
+  return hasPassword ? codeSent : { step: "create", phone };
 }
 
 export type OtpRequestState = {
@@ -208,8 +228,8 @@ export type OtpRequestState = {
 };
 
 /**
- * Connexion par code, étape 1 : envoi (WhatsApp, sinon SMS). Sert aussi au
- * renvoi du code de création de mot de passe.
+ * Renvoi du code de connexion ou de création de mot de passe (WhatsApp, sinon
+ * SMS) ; le premier envoi est fait par `identifyAdminPhoneAction`.
  *
  * On vérifie que le numéro correspond à un membre de CET espace avant
  * d'appeler Supabase : chaque message est facturé, et cela évite d'envoyer un

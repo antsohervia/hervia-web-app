@@ -1,6 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,6 +38,10 @@ type VerifyAction = (
  * WhatsApp : le canal est choisi côté serveur (`lib/auth/otp-delivery.ts`),
  * l'utilisateur n'a qu'un seul bouton.
  *
+ * `fallback` (ex. « Se connecter avec un mot de passe ») n'apparaît qu'en cas
+ * d'échec : code refusé, envoi en erreur, ou code toujours pas arrivé une fois
+ * le délai de renvoi écoulé. Le code reste ainsi la voie par défaut.
+ *
  * Le comportement de redirection reprend celui des formulaires mot de passe :
  * `window.location` pour forcer une hard-navigation (une navigation RSC
  * ignorerait le rewrite de subdomain du proxy).
@@ -43,6 +53,7 @@ export function PhoneOtpForm({
   showRemember = true,
   submitLabel = "Se connecter",
   initialRequestState,
+  fallback,
 }: {
   subdomain: string;
   requestAction: RequestAction;
@@ -55,6 +66,8 @@ export function PhoneOtpForm({
    * formulaire s'ouvre directement sur la saisie du code. Lu au montage.
    */
   initialRequestState?: RequestState;
+  /** Alternative proposée seulement quand la connexion par code échoue. */
+  fallback?: ReactNode;
 }) {
   const [requestState, submitRequest, requestPending] = useActionState(
     requestAction,
@@ -92,6 +105,22 @@ export function PhoneOtpForm({
     const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
     return () => clearTimeout(t);
   }, [cooldown]);
+
+  // Échec de la voie par code : erreur serveur, ou délai de renvoi écoulé sans
+  // que l'utilisateur ait pu valider (code non reçu).
+  const struggling =
+    Boolean(verifyState?.error) ||
+    Boolean(requestState?.error) ||
+    (sent && cooldown === 0);
+  const fallbackBlock =
+    fallback && struggling ? (
+      <div className="space-y-2 border-t pt-4">
+        <p className="text-xs text-muted-foreground">
+          Code non reçu ou refusé ?
+        </p>
+        {fallback}
+      </div>
+    ) : null;
 
   // Focus du champ code dès qu'il apparaît (synchronisation DOM, pas d'état).
   useEffect(() => {
@@ -131,6 +160,7 @@ export function PhoneOtpForm({
         >
           {requestPending ? "Envoi…" : "Recevoir un code"}
         </Button>
+        {fallbackBlock}
       </form>
     );
   }
@@ -211,6 +241,8 @@ export function PhoneOtpForm({
           Modifier le numéro
         </Button>
       </div>
+
+      {fallbackBlock}
     </div>
   );
 }
