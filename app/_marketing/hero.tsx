@@ -8,6 +8,9 @@ import {
   STATUS_COLORS,
   demoHref,
 } from "./ui";
+import { HeroField } from "./hero-field";
+import { HeroPointer } from "./hero-pointer";
+import { PlayWhenVisible } from "./play-when-visible";
 
 type Step = { label: string; detail: string };
 type Card = {
@@ -30,7 +33,8 @@ export async function Hero() {
   const card = t.raw("hero.card") as Card;
 
   return (
-    <section className="border-b border-mk-rule">
+    <HeroPointer className="relative isolate overflow-hidden border-b border-mk-rule">
+      <HeroField />
       <div
         className={`${CONTAINER} grid gap-14 pt-10 pb-16 sm:pt-16 lg:grid-cols-12 lg:gap-8 lg:pt-20 lg:pb-24`}
       >
@@ -52,10 +56,16 @@ export async function Hero() {
         </div>
 
         <div className="lg:col-span-5">
-          <TrackingCard card={card} />
+          <PlayWhenVisible>
+            <TrackingCard card={card} />
+          </PlayWhenVisible>
+          {/* Sans JavaScript, l'animation ne doit pas rester en pause. */}
+          <noscript>
+            <style>{`[data-mk-play] * { animation-play-state: running !important; }`}</style>
+          </noscript>
         </div>
       </div>
-    </section>
+    </HeroPointer>
   );
 }
 
@@ -63,8 +73,12 @@ function TrackingCard({ card }: { card: Card }) {
   const last = card.timeline.length - 1;
 
   return (
-    <figure role="img" aria-label={card.alt} className="mx-auto w-full max-w-[26rem] lg:mr-0">
-      <div className="overflow-hidden rounded-2xl border border-mk-rule bg-white shadow-[0_28px_56px_-28px_rgb(10_31_68/0.35)]">
+    <figure
+      role="img"
+      aria-label={card.alt}
+      className="mx-auto w-full max-w-[26rem] lg:mr-0"
+    >
+      <div className="mk-tilt mk-tilt-shadow overflow-hidden rounded-2xl border border-mk-rule bg-white">
         <div className="flex items-center justify-between gap-3 border-b border-mk-rule px-5 py-3.5">
           <span className="rounded-md border border-dashed border-mk-ink/30 px-2.5 py-1 text-xs font-semibold text-mk-muted">
             {card.logo}
@@ -83,7 +97,7 @@ function TrackingCard({ card }: { card: Card }) {
             ))}
           </p>
 
-          <ol className="mt-6">
+          <ol className="mt-6" data-mk-play-target>
             {card.timeline.map((step, i) => {
               const reached = i <= CURRENT;
               const isCurrent = i === CURRENT;
@@ -141,7 +155,9 @@ function TrackingCard({ card }: { card: Card }) {
                       {step.label}
                     </p>
                     {step.detail && (
-                      <p className="text-xs leading-5 text-mk-muted">{step.detail}</p>
+                      <p className="text-xs leading-5 text-mk-muted">
+                        {step.detail}
+                      </p>
                     )}
                   </div>
                 </li>
@@ -151,14 +167,21 @@ function TrackingCard({ card }: { card: Card }) {
         </div>
       </div>
 
-      <div
-        className="mk-toast mt-4 flex max-w-[21rem] gap-3 rounded-xl bg-mk-ink p-4 text-white shadow-[0_18px_36px_-18px_rgb(10_31_68/0.6)] lg:-ml-12"
-        style={{ "--n": CURRENT } as CSSProperties}
-      >
-        <Bell className="mt-0.5 size-5 shrink-0 text-[#5EEAD4]" aria-hidden="true" />
-        <div>
-          <p className="text-sm font-semibold">{card.toastTitle}</p>
-          <p className="mt-0.5 text-sm text-mk-night-muted">{card.toastBody}</p>
+      <div className="mk-float mt-4 max-w-[21rem] lg:-ml-12">
+        <div
+          className="mk-toast flex gap-3 rounded-xl bg-mk-ink p-4 text-white shadow-[0_18px_36px_-18px_rgb(10_31_68/0.6)]"
+          style={{ "--n": CURRENT } as CSSProperties}
+        >
+          <Bell
+            className="mt-0.5 size-5 shrink-0 text-[#5EEAD4]"
+            aria-hidden="true"
+          />
+          <div>
+            <p className="text-sm font-semibold">{card.toastTitle}</p>
+            <p className="mt-0.5 text-sm text-mk-night-muted">
+              {card.toastBody}
+            </p>
+          </div>
         </div>
       </div>
     </figure>

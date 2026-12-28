@@ -240,6 +240,40 @@
   animation-delay: calc(800ms + var(--n) * 320ms);
 }
 
+/* Mobile et tablette : la carte est sous la ligne de flottaison, l'animation
+   attend que la frise soit visible (PlayWhenVisible passe à "run"). En pause
+   à l'instant 0, avec fill-mode both, la carte montre l'état de départ. */
+@media (max-width: 1023px) {
+  [data-mk-play="wait"] :is(.mk-step-dot, .mk-step-line, .mk-step-label, .mk-step-current, .mk-toast) {
+    animation-play-state: paused;
+  }
+}
+
+/* Hero : la carte de suivi s'oriente vers la souris (HeroPointer pose
+   --px / --py entre -1 et 1), la notification, plus proche, glisse davantage
+   et l'ombre part à l'opposé du curseur. */
+.mk-hero-pointer {
+  --px: 0;
+  --py: 0;
+}
+.mk-tilt,
+.mk-float {
+  transition:
+    transform 600ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.mk-tilt {
+  transform: perspective(1400px) rotateX(calc(var(--py) * -5deg))
+    rotateY(calc(var(--px) * 7deg));
+}
+.mk-tilt-shadow {
+  box-shadow: calc(var(--px) * -16px) calc(28px - var(--py) * 12px) 56px -28px
+    rgb(10 31 68 / 0.35);
+}
+.mk-float {
+  transform: translate3d(calc(var(--px) * 18px), calc(var(--py) * 12px), 0);
+}
+
 /* Lecteur de la section scan : curseur clignotant du champ. */
 @keyframes mk-caret {
   50% { opacity: 0; }
@@ -256,5 +290,10 @@
   .mk-toast,
   .mk-caret {
     animation: none;
+  }
+  .mk-tilt,
+  .mk-float {
+    transform: none;
+    transition: none;
   }
 }
