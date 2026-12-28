@@ -51,38 +51,27 @@ export function getUnsubscribeSecret(): string {
   );
 }
 
-/**
- * Secret du Send Email Hook Supabase (format `v1,whsec_<base64>`).
- * Sert à valider la signature Standard Webhooks des requêtes entrantes.
- */
-export type OrangeSmsConfig = {
-  clientId: string;
-  clientSecret: string;
-  /** MSISDN de l'expéditeur, sans `+` ni préfixe `tel:` (ex. 261340000000). */
-  senderMsisdn: string;
-  senderName: string | null;
-  baseUrl: string;
+export type SentConfig = {
+  apiKey: string;
+  /** Nom du template d'authentification (approuvé WhatsApp ET SMS). */
+  otpTemplate: string;
+  /** Nom de la variable du template qui reçoit le code. */
+  otpTemplateVariable: string;
 };
 
 /**
- * Config de l'API Orange SMS A2P. Même sémantique que `getSmtpConfig()` :
- * retourne `null` si une variable manque, jamais de throw — les call sites
- * traitent l'absence de config comme « canal indisponible ».
+ * Config de l'API Sent (OTP par WhatsApp puis SMS). Même sémantique que
+ * `getSmtpConfig()` : retourne `null` si une variable manque, jamais de throw
+ * — les call sites traitent l'absence de config comme « canal indisponible ».
  */
-export function getOrangeSmsConfig(): OrangeSmsConfig | null {
-  const clientId = process.env.ORANGE_SMS_CLIENT_ID;
-  const clientSecret = process.env.ORANGE_SMS_CLIENT_SECRET;
-  const senderMsisdn = process.env.ORANGE_SMS_SENDER_MSISDN;
-  if (!clientId || !clientSecret || !senderMsisdn) return null;
+export function getSentConfig(): SentConfig | null {
+  const apiKey = process.env.SENT_API_KEY;
+  const otpTemplate = process.env.SENT_OTP_TEMPLATE;
+  if (!apiKey || !otpTemplate) return null;
   return {
-    clientId,
-    clientSecret,
-    // Tolère une saisie `+261…` ou `tel:+261…` dans l'env.
-    senderMsisdn: senderMsisdn.replace(/^tel:/, "").replace(/^\+/, "").trim(),
-    senderName: process.env.ORANGE_SMS_SENDER_NAME || null,
-    baseUrl: (
-      process.env.ORANGE_SMS_BASE_URL ?? "https://api.orange.com"
-    ).replace(/\/+$/, ""),
+    apiKey,
+    otpTemplate,
+    otpTemplateVariable: process.env.SENT_OTP_TEMPLATE_VARIABLE || "code",
   };
 }
 

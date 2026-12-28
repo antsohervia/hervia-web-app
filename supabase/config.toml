@@ -61,17 +61,17 @@ max_frequency = "1m"
 otp_length = 6
 otp_expiry = 3600
 
-# --- Téléphone : inscription et récupération de mot de passe ----------------
+# --- Téléphone : login par code, inscription, mot de passe oublié -----------
 #
-# Le login client se fait par MOT DE PASSE (email ou numéro). Le SMS ne sert
-# qu'à deux choses : confirmer un numéro à l'inscription, et réinitialiser un
-# mot de passe oublié.
+# Le code part par WhatsApp, ou par SMS si le numéro n'est pas joignable sur
+# WhatsApp (via Sent, cf. lib/auth/otp-delivery.ts). Il sert à se connecter
+# (client et admin tenant, en alternative au mot de passe), à confirmer un
+# numéro à l'inscription et à réinitialiser un mot de passe oublié.
 #
-# ATTENTION : l'expiration de l'OTP SMS n'est pas exposée par config.toml —
-# elle se règle uniquement dans le dashboard (Authentication > Providers >
-# Phone). Le SMS annonce « Valable 5 minutes » (cf. buildMessage dans
-# app/api/auth/send-sms/route.ts) : le dashboard doit donc être sur 300 s,
-# sinon le message ment.
+# ATTENTION : l'expiration de l'OTP téléphone n'est pas exposée par
+# config.toml — elle se règle uniquement dans le dashboard (Authentication >
+# Providers > Phone). Le template Sent annonce « Valable 5 minutes » : le
+# dashboard doit donc être sur 300 s, sinon le message ment.
 
 [auth.sms]
 # L'inscription par téléphone est un parcours de premier plan côté client.
@@ -80,20 +80,20 @@ enable_signup = true
 # qui fait passer clients.status de pending_activation à active.
 enable_confirmations = true
 # Gabarit natif, utilisé seulement si le hook ci-dessous est désactivé : en
-# service courant c'est la route /api/auth/send-sms qui compose le message
-# (avec le nom du transitaire). Orange plafonne à 160 caractères.
+# service courant le message est le template Sent (SENT_OTP_TEMPLATE).
 template = "Votre code de connexion est {{ .Code }}. Valable 5 minutes. Ne le partagez pas."
-# Délai minimum entre deux SMS pour un même numéro, aligné sur le compte à
+# Délai minimum entre deux codes pour un même numéro, aligné sur le compte à
 # rebours affiché côté formulaire (RESEND_COOLDOWN_SECONDS = 60).
 max_frequency = "60s"
 
-# Aucun provider SMS natif : l'envoi passe par l'API Orange SMS A2P via le
-# hook HTTP ci-dessous.
+# Aucun provider SMS natif : l'envoi passe par l'API Sent (WhatsApp puis SMS)
+# via le hook HTTP ci-dessous.
 [auth.sms.twilio]
 enabled = false
 
 # Send SMS Hook — Supabase génère, expire et vérifie l'OTP ; cette route ne
-# fait que l'acheminer vers Orange, elle ne stocke jamais le code.
+# fait que l'acheminer via Sent (WhatsApp, sinon SMS), elle ne stocke jamais
+# le code.
 # En local, `host.docker.internal` permet au conteneur Auth de joindre le
 # `next dev` de la machine hôte. En hosted, l'URI est l'URL publique de
 # l'application (dashboard > Authentication > Hooks).
@@ -110,14 +110,14 @@ uri = "http://host.docker.internal:3000/api/auth/send-email"
 secrets = "env(AUTH_EMAIL_HOOK_SECRET)"
 
 [auth.rate_limit]
-# Chaque SMS est facturé par Orange : le plafond horaire est un garde-fou
+# Chaque code (WhatsApp ou SMS) est facturé : le plafond horaire est un garde-fou
 # budgétaire autant qu'un anti-abus.
 sms_sent = 30
 email_sent = 30
 # Tentatives de connexion / inscription par IP sur 5 minutes.
 sign_in_sign_ups = 30
 # Vérifications d'OTP par IP sur 5 minutes : borne le brute-force sur le code
-# à 6 chiffres de l'inscription et de la réinitialisation par SMS.
+# à 6 chiffres (login, inscription et réinitialisation par téléphone).
 token_verifications = 30
 token_refresh = 150
 anonymous_users = 30

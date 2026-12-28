@@ -2,25 +2,27 @@ import { NextResponse, type NextRequest } from "next/server";
 import { after } from "next/server";
 import { getAuthSmsHookSecret } from "@/lib/env";
 import { verifyStandardWebhook } from "@/lib/email/verify-hook";
-import { getTenantBySubdomain } from "@/lib/tenants/repo";
-import { sendSms, SMS_MAX_LENGTH } from "@/lib/sms/orange";
-import { maskPhone } from "@/lib/sms/phone";
+import { deliverOtp } from "@/lib/auth/otp-delivery";
 
-// fetch vers Orange + crypto Node : runtime Node.js requis.
+// crypto Node : runtime Node.js requis.
 export const runtime = "nodejs";
+
+// La cascade WhatsApp → SMS tourne dans `after()` : jusqu'à ~30 s de suivi du
+// WhatsApp, puis l'envoi SMS. `after` vit dans la durée max de la route.
+export const maxDuration = 60;
 
 /**
  * Send SMS Hook Supabase — jumeau de `/api/auth/send-email`.
  *
  * Supabase génère, expire et vérifie l'OTP ; cette route ne fait que
- * l'acheminer vers l'API Orange. On ne stocke jamais le code.
+ * l'acheminer via Sent, par WhatsApp d'abord puis SMS (cf.
+ * `lib/auth/otp-delivery.ts`). On ne stocke jamais le code.
  */
 
 type HookPayload = {
   metadata?: { name?: string };
   user?: {
     phone?: string;
-    user_metadata?: Record<string, unknown> | null;
   };
   sms?: {
     otp?: string;
@@ -35,23 +37,13 @@ function hookError(httpCode: number, message: string) {
   );
 }
 
-/**
- * Le swagger Orange plafonne le message à 160 caractères : on construit un
- * texte court, et on retombe sur une version sans nom de tenant si le nom est
- * trop long pour tenir.
- */
-function buildMessage(tenantName: string, otp: string): string {
-  const full = `${tenantName} : votre code de connexion est ${otp}. Valable 5 minutes. Ne le partagez pas.`;
-  if (full.length <= SMS_MAX_LENGTH) return full;
-  return `Votre code de connexion est ${otp}. Valable 5 minutes. Ne le partagez pas.`;
-}
-
 export async function POST(req: NextRequest) {
   const raw = await req.text();
+  const webhookId = req.headers.get("webhook-id");
 
   const ok = verifyStandardWebhook({
     secret: getAuthSmsHookSecret(),
-    id: req.headers.get("webhook-id"),
+    id: webhookId,
     timestamp: req.headers.get("webhook-timestamp"),
     signatureHeader: req.headers.get("webhook-signature"),
     body: raw,
@@ -86,30 +78,13 @@ export async function POST(req: NextRequest) {
     return hookError(400, "Missing required sms fields");
   }
 
-  // Supabase stocke le numéro sans `+` ; l'API Orange l'exige.
+  // Supabase stocke le numéro sans `+` ; Sent attend du E.164.
   const to = phone.startsWith("+") ? phone : `+${phone}`;
 
-  // Branding : le subdomain est posé dans user_metadata au moment du
-  // signInWithOtp (les actions de login le renseignent), comme pour le hook
-  // email. La route /api/* n'est pas réécrite par le proxy, donc le host ne
-  // porte pas l'information du tenant.
-  const meta = (payload.user?.user_metadata ?? {}) as Record<string, unknown>;
-  const subdomain =
-    typeof meta.tenant_subdomain === "string" ? meta.tenant_subdomain : "";
-  const tenant = subdomain ? await getTenantBySubdomain(subdomain) : null;
-  const message = buildMessage(tenant?.name ?? "MyTransitaire", otp);
-
   // Répondre 200 tout de suite : le hook Supabase a un timeout de 5 s.
-  after(async () => {
-    const result = await sendSms({ to, message });
-    if (!result.ok) {
-      console.error("[send-sms-hook] SMS delivery failed", {
-        to: maskPhone(to),
-        error: result.error,
-        retryable: result.retryable,
-      });
-    }
-  });
+  // `webhookId` est non nul ici (vérifié par la signature) et sert de clé
+  // d'idempotence côté Sent.
+  after(() => deliverOtp({ phone: to, otp, key: webhookId as string }));
 
   return NextResponse.json({}, { status: 200 });
 }
