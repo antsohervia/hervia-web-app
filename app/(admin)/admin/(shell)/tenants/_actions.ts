@@ -51,8 +51,6 @@ type ProvisionedAdmin =
 const CLIENT_ACCOUNT_ERROR = {
   adminEmail:
     "Cet email appartient à un compte client. Utilisez une autre adresse pour l'administrateur.",
-  adminPhone:
-    "Ce numéro appartient à un compte client. Utilisez un autre numéro pour l'administrateur.",
 } as const;
 
 /**
@@ -165,8 +163,14 @@ async function provisionAdminByEmail(args: {
  * autorise la connexion par code, et la possession réelle est prouvée à la
  * première connexion, le mot de passe ne pouvant être créé qu'après validation
  * d'un code reçu sur ce numéro. Pas d'`intended_role` : il pilote le parcours
- * `/admin/setup` de l'invitation par email, sans objet ici. Un compte client
- * n'est jamais rattaché, comme pour l'email.
+ * `/admin/setup` de l'invitation par email, sans objet ici.
+ *
+ * Contrairement à l'email, un numéro déjà porté par un compte CLIENT est
+ * accepté : le même compte devient administrateur de ce nouvel espace tout en
+ * restant client ailleurs. Les accès restent étanches car chaque connexion
+ * vérifie l'appartenance à l'espace visé (`lib/auth/tenant-login.ts`) ; seul
+ * l'espace dont il est à la fois client et membre lui refuse `/login` au
+ * profit de `/admin/login`.
  */
 async function provisionAdminByPhone(args: {
   phone: string;
@@ -183,9 +187,6 @@ async function provisionAdminByPhone(args: {
   );
   if (lookupErr) return { error: lookupErr.message };
   if (existingId) {
-    if (await isClientAccount(existingId as string)) {
-      return { error: CLIENT_ACCOUNT_ERROR.adminPhone, field: "adminPhone" };
-    }
     return { userId: existingId as string, existing: true };
   }
 
