@@ -13,7 +13,6 @@ import { setImpersonation, clearImpersonation, getImpersonation } from "@/lib/au
 import { env, isProduction } from "@/lib/env";
 import { logAudit } from "@/lib/audit/log";
 import { sendTenantInvitationEmail } from "@/lib/email/send";
-import { isClientAccount } from "@/lib/auth/account-kind";
 import {
   CreateTenantSchema,
   DEFAULT_TENANT_COUNTRY,
@@ -48,11 +47,6 @@ type ProvisionedAdmin =
       field?: "adminEmail" | "adminPhone";
     };
 
-const CLIENT_ACCOUNT_ERROR = {
-  adminEmail:
-    "Cet email appartient à un compte client. Utilisez une autre adresse pour l'administrateur.",
-} as const;
-
 /**
  * Administrateur entreprise désigné par email.
  *
@@ -62,8 +56,8 @@ const CLIENT_ACCOUNT_ERROR = {
  * "invite"})` refuse d'ailleurs les comptes existants, d'où le lien magique
  * (le callback tenant vérifie les deux types).
  *
- * Un compte CLIENT n'est en revanche jamais rattaché : client et équipe sont
- * des entités indépendantes (cf. `lib/auth/account-kind.ts`).
+ * Un compte CLIENT (de cet espace ou d'un autre transitaire) est rattaché de
+ * la même façon : il garde ses fiches client (cf. `lib/auth/account-kind.ts`).
  *
  * `app_metadata` d'un compte existant n'est jamais touché : il peut porter un
  * rôle plateforme (super_admin…) qu'un `role: entreprise_admin` écraserait.
@@ -92,10 +86,6 @@ async function provisionAdminByEmail(args: {
       return { error: getErr?.message ?? "Compte introuvable" };
     }
     const user = found.user;
-
-    if (await isClientAccount(user.id)) {
-      return { error: CLIENT_ACCOUNT_ERROR.adminEmail, field: "adminEmail" };
-    }
 
     // `intended_role` (qui mène à /admin/setup) seulement si le compte n'a
     // encore aucun moyen de connexion, sinon son mot de passe serait écrasé.
@@ -165,12 +155,10 @@ async function provisionAdminByEmail(args: {
  * d'un code reçu sur ce numéro. Pas d'`intended_role` : il pilote le parcours
  * `/admin/setup` de l'invitation par email, sans objet ici.
  *
- * Contrairement à l'email, un numéro déjà porté par un compte CLIENT est
- * accepté : le même compte devient administrateur de ce nouvel espace tout en
- * restant client ailleurs. Les accès restent étanches car chaque connexion
- * vérifie l'appartenance à l'espace visé (`lib/auth/tenant-login.ts`) ; seul
- * l'espace dont il est à la fois client et membre lui refuse `/login` au
- * profit de `/admin/login`.
+ * Comme pour l'email, un numéro déjà porté par un compte CLIENT est accepté :
+ * le même compte devient administrateur de ce nouvel espace tout en restant
+ * client. Les accès restent étanches car chaque connexion vérifie
+ * l'appartenance à l'espace visé (`lib/auth/tenant-login.ts`).
  */
 async function provisionAdminByPhone(args: {
   phone: string;

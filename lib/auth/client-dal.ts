@@ -25,10 +25,11 @@ export type ClientSession = {
  * - tenant inexistant / supprimé  → /
  * - tenant suspendu                → /suspended
  * - pas de session                 → /login
- * - session existe mais c'est un membre `tenant_members` du tenant
- *   (admin/op) → /admin (un admin n'utilise pas l'espace client)
- * - pas de ligne `clients` pour ce tenant (sous-domaine erroné, US-C1.1)
- *   → signOut + /login
+ * - pas de ligne `clients` pour ce tenant :
+ *   - membre `tenant_members` du tenant (admin/op) → /admin ;
+ *   - sinon (sous-domaine erroné, US-C1.1) → signOut + /login
+ *   Un membre qui s'est inscrit comme client a sa fiche : il accède à l'espace
+ *   client comme les autres.
  * - statut `disabled`              → signOut + /login?error=disabled
  * - statut `pending_activation`    → /login?error=pending_activation
  */
@@ -47,16 +48,6 @@ export async function requireClientSession(
 
   const admin = createSupabaseAdmin();
 
-  // Refus si l'utilisateur est déjà membre tenant-admin du tenant : il a
-  // un autre espace dédié, pas d'usurpation possible.
-  const { data: member } = await admin
-    .from("tenant_members")
-    .select("user_id")
-    .eq("tenant_id", tenant.id)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (member) redirect("/admin");
-
   const { data: client } = await admin
     .from("clients")
     .select("id, full_name, status, email_notifications_enabled, email_verified")
@@ -65,6 +56,16 @@ export async function requireClientSession(
     .maybeSingle();
 
   if (!client) {
+    // Membre de l'équipe sans fiche client : son espace est /admin. On ne le
+    // déconnecte pas, sa session sert à l'administration.
+    const { data: member } = await admin
+      .from("tenant_members")
+      .select("user_id")
+      .eq("tenant_id", tenant.id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (member) redirect("/admin");
+
     await supabase.auth.signOut();
     redirect("/login");
   }

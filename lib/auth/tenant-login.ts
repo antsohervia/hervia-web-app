@@ -35,9 +35,10 @@ export async function checkTenantMemberAccess(
 }
 
 /**
- * L'utilisateur doit être un client de l'espace, et surtout PAS un membre de
- * l'équipe (qui doit passer par `/admin/login`). Met à jour `last_login_at`
- * quand l'accès est accordé. Utilisé par `/login`.
+ * L'utilisateur doit être un client de l'espace. Un membre de l'équipe peut
+ * l'être aussi (il s'est inscrit comme client) ; sans fiche client, il est
+ * renvoyé vers `/admin/login`. Met à jour `last_login_at` quand l'accès est
+ * accordé. Utilisé par `/login`.
  *
  * `genericError` est renvoyé pour « pas un client » afin de ne pas révéler
  * l'existence du compte ; le message dépend donc de la voie d'entrée.
@@ -50,19 +51,6 @@ export async function checkTenantClientAccess(
 ): Promise<GuardFailure | null> {
   const admin = createSupabaseAdmin();
 
-  const { data: member } = await admin
-    .from("tenant_members")
-    .select("user_id")
-    .eq("tenant_id", tenantId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (member) {
-    return {
-      error:
-        "Ce compte appartient à l'équipe de l'espace. Connectez-vous via /admin/login.",
-    };
-  }
-
   const { data: client } = await admin
     .from("clients")
     .select("id, status")
@@ -70,7 +58,21 @@ export async function checkTenantClientAccess(
     .eq("user_id", userId)
     .maybeSingle();
 
-  if (!client) return { error: genericError };
+  if (!client) {
+    const { data: member } = await admin
+      .from("tenant_members")
+      .select("user_id")
+      .eq("tenant_id", tenantId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (member) {
+      return {
+        error:
+          "Ce compte appartient à l'équipe de l'espace. Connectez-vous via /admin/login, ou créez un compte client.",
+      };
+    }
+    return { error: genericError };
+  }
 
   if (client.status === "disabled") {
     return {

@@ -8,7 +8,6 @@ import {
 } from "@/lib/auth/tenant-dal";
 import { env, isProduction } from "@/lib/env";
 import { sendTenantInvitationEmail } from "@/lib/email/send";
-import { isClientAccount } from "@/lib/auth/account-kind";
 import {
   countActiveTenantAdmins,
   findUserAndMembershipByEmail,
@@ -84,18 +83,6 @@ export async function inviteTenantMemberAction(
       errors: { email: ["Cet email est déjà membre de ce tenant"] },
     };
   }
-  // Client et équipe sont des entités indépendantes : un compte client
-  // (ici ou chez un autre transitaire) ne devient pas membre de l'équipe.
-  if (authUser && (await isClientAccount(authUser.id))) {
-    return {
-      errors: {
-        email: [
-          "Cet email appartient à un compte client. Utilisez une autre adresse pour ce membre.",
-        ],
-      },
-    };
-  }
-
   const admin = createSupabaseAdmin();
   const redirectTo = callbackUrl(subdomain);
 
@@ -104,7 +91,8 @@ export async function inviteTenantMemberAction(
   let hashedToken: string;
 
   if (authUser) {
-    // Compte d'équipe déjà existant (membre d'un autre tenant) — on attache
+    // Compte déjà existant (membre d'un autre tenant, ou client de cet espace
+    // ou d'un autre transitaire, qui garde ses fiches client) — on attache
     // sans recréer le compte. generateLink({type:"invite"}) refuse les users
     // existants, donc on utilise un magiclink qui peut être vérifié via le
     // callback (verifyOtp supporte le type "magiclink").
