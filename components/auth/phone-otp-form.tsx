@@ -25,10 +25,12 @@ type VerifyAction = (
 ) => Promise<VerifyState>;
 
 /**
- * Vérification par OTP SMS en deux étapes, partagée entre le login admin
- * tenant et la réinitialisation de mot de passe côté client. Le login client
- * ne l'utilise plus : il se fait par mot de passe, que l'identifiant soit un
- * email ou un numéro.
+ * Vérification par code en deux étapes, partagée entre les logins (admin
+ * tenant, client) et les réinitialisations de mot de passe par téléphone.
+ *
+ * Le code part par WhatsApp, ou par SMS si le numéro n'est pas joignable sur
+ * WhatsApp : le canal est choisi côté serveur (`lib/auth/otp-delivery.ts`),
+ * l'utilisateur n'a qu'un seul bouton.
  *
  * Le comportement de redirection reprend celui des formulaires mot de passe :
  * `window.location` pour forcer une hard-navigation (une navigation RSC
@@ -39,15 +41,24 @@ export function PhoneOtpForm({
   requestAction,
   verifyAction,
   showRemember = true,
+  submitLabel = "Se connecter",
+  initialRequestState,
 }: {
   subdomain: string;
   requestAction: RequestAction;
   verifyAction: VerifyAction;
   showRemember?: boolean;
+  /** Libellé du bouton de validation du code. */
+  submitLabel?: string;
+  /**
+   * Code déjà envoyé par une étape précédente (`{ sent: true, phone }`) : le
+   * formulaire s'ouvre directement sur la saisie du code. Lu au montage.
+   */
+  initialRequestState?: RequestState;
 }) {
   const [requestState, submitRequest, requestPending] = useActionState(
     requestAction,
-    {} as RequestState,
+    initialRequestState ?? ({} as RequestState),
   );
   const [verifyState, submitVerify, verifyPending] = useActionState(
     verifyAction,
@@ -110,7 +121,7 @@ export function PhoneOtpForm({
             required
           />
           <p className="text-xs text-muted-foreground">
-            Nous vous enverrons un code à 6 chiffres par SMS.
+            Nous vous enverrons un code à 6 chiffres par WhatsApp ou SMS.
           </p>
         </div>
         <Button
@@ -134,7 +145,7 @@ export function PhoneOtpForm({
         <Alert>
           <AlertDescription>
             Si un compte existe pour le {formatPhoneDisplay(phone)}, un code
-            vient d&apos;être envoyé par SMS.
+            vient de vous être envoyé par WhatsApp ou SMS.
           </AlertDescription>
         </Alert>
 
@@ -171,7 +182,7 @@ export function PhoneOtpForm({
         ) : null}
 
         <Button type="submit" disabled={verifyPending} className="h-11 w-full">
-          {verifyPending ? "Vérification…" : "Se connecter"}
+          {verifyPending ? "Vérification…" : submitLabel}
         </Button>
       </form>
 

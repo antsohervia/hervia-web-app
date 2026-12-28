@@ -21,7 +21,7 @@ export type PhoneVerificationState = {
   ok?: boolean;
 };
 
-/** Étape 1 : demande le rattachement, ce qui déclenche l'envoi du SMS. */
+/** Étape 1 : demande le rattachement, ce qui déclenche l'envoi du code. */
 export async function startPhoneAttachment(
   rawPhone: string,
   subdomain: string,
@@ -48,8 +48,8 @@ export async function startPhoneAttachment(
     };
   }
 
-  // Le subdomain doit être posé AVANT l'envoi : le hook /api/auth/send-sms lit
-  // user_metadata.tenant_subdomain pour le branding du message.
+  // Le subdomain est posé dans user_metadata comme dans les autres flux (le
+  // hook email s'en sert pour le branding ; le message OTP, lui, ne l'est pas).
   await admin.auth.admin.updateUserById(user.id, {
     user_metadata: {
       ...(user.user_metadata ?? {}),
@@ -57,7 +57,7 @@ export async function startPhoneAttachment(
     },
   });
 
-  // Déclenche l'envoi du SMS via le hook.
+  // Déclenche l'envoi du code (WhatsApp, sinon SMS) via le hook.
   const { error } = await supabase.auth.updateUser({ phone });
   if (error) {
     if (error.status === 429) {

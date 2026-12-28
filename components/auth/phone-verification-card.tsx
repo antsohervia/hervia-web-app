@@ -22,7 +22,8 @@ type Action = (prev: State | undefined, formData: FormData) => Promise<State>;
  * Partagé entre les réglages de l'espace admin et ceux de l'espace client.
  *
  * Distinct du champ « téléphone » du profil, qui est purement décoratif : seul
- * le numéro vérifié ici permet ensuite de se connecter par SMS.
+ * le numéro vérifié ici permet ensuite de se connecter par code (WhatsApp ou
+ * SMS).
  */
 export function PhoneVerificationCard({
   subdomain,
@@ -72,7 +73,8 @@ export function PhoneVerificationCard({
         <div className="space-y-1">
           <p className="text-sm font-medium">{formatPhoneDisplay(verified)}</p>
           <p className="text-xs text-muted-foreground">
-            Ce numéro vous permet de vous connecter par SMS.
+            Ce numéro vous permet de vous connecter avec un code reçu par
+            WhatsApp ou SMS.
           </p>
         </div>
         <Button
@@ -159,7 +161,7 @@ export function PhoneVerificationCard({
           className="h-11 text-base sm:h-9 sm:text-sm"
         />
         <p className="text-xs text-muted-foreground">
-          Nous enverrons un code par SMS pour confirmer ce numéro.
+          Nous enverrons un code par WhatsApp ou SMS pour confirmer ce numéro.
         </p>
       </div>
 

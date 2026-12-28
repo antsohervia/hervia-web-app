@@ -64,7 +64,7 @@ export async function changePasswordAction(
 
 /**
  * Rattachement d'un numéro vérifié au compte client (étape 1 : envoi du code).
- * Seul `auth.users.phone` autorise le login par SMS ; `clients.phone` reste la
+ * Seul `auth.users.phone` autorise le login par code ; `clients.phone` reste la
  * donnée métier utilisée pour les notifications.
  */
 export async function requestPhoneVerificationAction(
@@ -79,7 +79,7 @@ export async function requestPhoneVerificationAction(
   return startPhoneAttachment(String(formData.get("phone") ?? ""), subdomain);
 }
 
-/** Étape 2 : confirmation du code reçu par SMS. */
+/** Étape 2 : confirmation du code reçu. */
 export async function confirmPhoneVerificationAction(
   _prev: PhoneVerificationState | undefined,
   formData: FormData,

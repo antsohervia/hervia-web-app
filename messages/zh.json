@@ -597,6 +597,9 @@
     "security": {
       "title": "安全",
       "subtitle": "管理您的密码和登录方式。",
+      "phone": {
+        "title": "验证码登录(WhatsApp 或短信)"
+      },
       "google": {
         "title": "Google 登录",
         "linkedDescription": "您可以使用 Google 登录。",

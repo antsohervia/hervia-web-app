@@ -18,7 +18,7 @@ export default async function ClientForgotPasswordPage({ params }: Props) {
     <ClientAuthShell
       tenant={tenant}
       title="Mot de passe oublié"
-      subtitle="Saisissez votre email : nous vous enverrons un lien sécurisé pour réinitialiser votre mot de passe."
+      subtitle="Recevez un code sur votre téléphone, ou un lien par email, pour réinitialiser votre mot de passe."
     >
       <ClientForgotPasswordForm subdomain={subdomain} />
     </ClientAuthShell>

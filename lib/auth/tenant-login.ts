@@ -4,11 +4,11 @@ import { touchClientLastLogin } from "@/lib/clients/repo";
 
 /**
  * Gardes d'appartenance appliquées APRÈS une authentification réussie, quelle
- * que soit la méthode (mot de passe ou OTP SMS).
+ * que soit la méthode (mot de passe ou code WhatsApp/SMS).
  *
  * Factorisées ici parce qu'elles doivent rester strictement identiques entre
  * les deux voies d'entrée : un compte qui ne peut pas se connecter par mot de
- * passe ne doit pas pouvoir se connecter par SMS.
+ * passe ne doit pas pouvoir se connecter par code.
  */
 
 /** `null` = accès accordé ; sinon le message d'erreur à afficher. */

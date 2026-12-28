@@ -6,22 +6,55 @@ import { getTenantBySubdomain } from "@/lib/tenants/repo";
 import { setRememberCookie, clearRememberCookie } from "@/lib/auth/remember-me";
 import { checkTenantMemberAccess } from "@/lib/auth/tenant-login";
 import { normalizePhone } from "@/lib/sms/phone";
+import { PasswordLoginSchema } from "@/lib/validations/login-identifier";
+
+/**
+ * Connexion à l'espace d'administration d'un tenant.
+ *
+ * Le membre s'identifie par email OU par numéro de téléphone vérifié
+ * (`auth.users.phone`, rattaché depuis les réglages) :
+ *
+ * - email → mot de passe (`loginAction`) ;
+ * - numéro → `identifyAdminPhoneAction` aiguille :
+ *   - compte avec mot de passe → mot de passe, ou code à la place
+ *     (`requestAdminOtpAction` puis `verifyAdminOtpAction`) ;
+ *   - compte sans mot de passe → un code est envoyé, sa validation ouvre la
+ *     session et mène à la création du mot de passe
+ *     (`verifyAdminPasswordCreationOtpAction`).
+ *
+ * Toutes les voies passent par la même garde d'appartenance
+ * (`checkTenantMemberAccess`).
+ */
 
 // `redirectTo` est consommé côté client via window.location pour forcer une
 // hard-navigation. Une `redirect()` côté serveur depuis une server action
 // déclenche une soft-navigation RSC qui ignore le rewrite du proxy → 404.
 export type LoginState = { error?: string; redirectTo?: string };
 
+/**
+ * Ne distingue ni identifiant inconnu, ni mot de passe faux, ni compte hors de
+ * cet espace ; neutre sur la nature de l'identifiant (email ou numéro).
+ */
+const GENERIC_LOGIN_ERROR = "Identifiant ou mot de passe incorrect";
+const SERVICE_UNAVAILABLE =
+  "Service indisponible. Réessayez dans quelques instants.";
+const TOO_MANY_REQUESTS = "Trop de demandes. Réessayez dans quelques instants.";
+
+/** Destination après validation du code de première connexion par numéro. */
+const CREATE_PASSWORD_PATH = "/admin/reset-password?mode=create";
+
 export async function loginAction(
   _prev: LoginState | undefined,
   formData: FormData,
 ): Promise<LoginState> {
   const subdomain = String(formData.get("subdomain") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
   const rememberMe = formData.get("remember") === "on";
-  if (!subdomain || !email || !password) {
-    return { error: "Email et mot de passe requis" };
+  const parsed = PasswordLoginSchema.safeParse({
+    identifier: formData.get("identifier"),
+    password: formData.get("password"),
+  });
+  if (!subdomain || !parsed.success) {
+    return { error: GENERIC_LOGIN_ERROR };
   }
 
   const tenant = await getTenantBySubdomain(subdomain);
@@ -31,13 +64,17 @@ export async function loginAction(
 
   await setRememberCookie(rememberMe);
 
+  // Supabase accepte `email` ou `phone` comme identifiant du grant password ;
+  // le numéro a déjà été normalisé en E.164 par le schéma.
+  const credentials =
+    parsed.data.kind === "email"
+      ? { email: parsed.data.email, password: parsed.data.password }
+      : { phone: parsed.data.phone, password: parsed.data.password };
+
   const supabase = await createSupabaseServer();
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
+  const { data, error } = await supabase.auth.signInWithPassword(credentials);
   if (error || !data.user) {
-    return { error: error?.message ?? "Identifiants invalides" };
+    return { error: GENERIC_LOGIN_ERROR };
   }
 
   const denied = await checkTenantMemberAccess(data.user.id, tenant.id);
@@ -49,6 +86,120 @@ export async function loginAction(
   return { redirectTo: "/admin" };
 }
 
+/**
+ * Membre de l'espace portant ce numéro. `userId: null` couvre « numéro
+ * inconnu » comme « compte hors de cet espace ».
+ */
+async function findTenantMemberByPhone(
+  phone: string,
+  tenantId: string,
+): Promise<{ userId: string | null } | { error: string }> {
+  const admin = createSupabaseAdmin();
+  const { data: userId, error } = await admin.rpc("get_user_id_by_phone", {
+    p_phone: phone,
+  });
+  // Une panne de la recherche (fonction absente, base injoignable) ne doit pas
+  // être confondue avec « numéro inconnu » : sans ça l'UI annoncerait un envoi
+  // qui n'a jamais eu lieu.
+  if (error) {
+    console.error("[admin-login] get_user_id_by_phone", {
+      error: error.message,
+    });
+    return { error: SERVICE_UNAVAILABLE };
+  }
+  if (!userId) return { userId: null };
+
+  const denied = await checkTenantMemberAccess(userId as string, tenantId);
+  return { userId: denied ? null : (userId as string) };
+}
+
+/** `null` si la vérification a échoué. */
+async function userHasPassword(userId: string): Promise<boolean | null> {
+  const admin = createSupabaseAdmin();
+  const { data, error } = await admin.rpc("user_has_password", {
+    p_user_id: userId,
+  });
+  if (error) {
+    console.error("[admin-login] user_has_password", { error: error.message });
+    return null;
+  }
+  return data === true;
+}
+
+/** Déclenche l'envoi du code (WhatsApp, sinon SMS) via le hook Supabase. */
+async function sendLoginCode(
+  phone: string,
+  subdomain: string,
+): Promise<"sent" | "rate_limited" | "failed"> {
+  // Le subdomain reste posé dans user_metadata, comme pour les autres flux
+  // (le hook email s'en sert pour le branding).
+  const supabase = await createSupabaseServer();
+  const { error } = await supabase.auth.signInWithOtp({
+    phone,
+    options: {
+      shouldCreateUser: false,
+      data: { tenant_subdomain: subdomain },
+    },
+  });
+  if (!error) return "sent";
+  console.error("[admin-login] signInWithOtp", { error: error.message });
+  return error.status === 429 ? "rate_limited" : "failed";
+}
+
+export type PhoneIdentifyState = {
+  error?: string;
+  /**
+   * `password` : demander le mot de passe.
+   * `create` : un code vient d'être envoyé pour créer le mot de passe.
+   */
+  step?: "password" | "create";
+  /** Numéro normalisé, renvoyé au client pour l'étape suivante. */
+  phone?: string;
+};
+
+/**
+ * Aiguillage d'un membre qui s'identifie par son numéro.
+ *
+ * Un numéro inconnu (ou hors de cet espace) est traité comme un compte avec
+ * mot de passe : aucun message n'est envoyé (chaque envoi est facturé) et la
+ * tentative échoue ensuite sur le message générique. Seul un membre SANS mot de
+ * passe est donc distinguable — compromis assumé, puisque c'est précisément à
+ * lui qu'il faut envoyer un code pour qu'il puisse entrer.
+ */
+export async function identifyAdminPhoneAction(
+  _prev: PhoneIdentifyState | undefined,
+  formData: FormData,
+): Promise<PhoneIdentifyState> {
+  const subdomain = String(formData.get("subdomain") ?? "").trim();
+  const phone = normalizePhone(String(formData.get("identifier") ?? ""));
+
+  if (!subdomain) return { error: "Espace indisponible" };
+  if (!phone) return { error: "Email ou numéro de téléphone invalide" };
+
+  const tenant = await getTenantBySubdomain(subdomain);
+  if (!tenant || tenant.status !== "active") {
+    return { error: "Espace indisponible" };
+  }
+
+  const askPassword: PhoneIdentifyState = { step: "password", phone };
+
+  const member = await findTenantMemberByPhone(phone, tenant.id);
+  if ("error" in member) return { error: member.error };
+  if (!member.userId) return askPassword;
+
+  const hasPassword = await userHasPassword(member.userId);
+  if (hasPassword === null) return { error: SERVICE_UNAVAILABLE };
+  if (hasPassword) return askPassword;
+
+  const sent = await sendLoginCode(phone, subdomain);
+  if (sent === "rate_limited") return { error: TOO_MANY_REQUESTS };
+  if (sent === "failed") {
+    return { error: "Le code n'a pas pu être envoyé. Réessayez." };
+  }
+
+  return { step: "create", phone };
+}
+
 export type OtpRequestState = {
   error?: string;
   sent?: boolean;
@@ -57,11 +208,12 @@ export type OtpRequestState = {
 };
 
 /**
- * Étape 1 du login par SMS : envoi du code.
+ * Connexion par code, étape 1 : envoi (WhatsApp, sinon SMS). Sert aussi au
+ * renvoi du code de création de mot de passe.
  *
  * On vérifie que le numéro correspond à un membre de CET espace avant
- * d'appeler Supabase : chaque SMS est facturé, et cela évite d'envoyer un code
- * à quelqu'un qui n'a rien à faire ici. Le retour reste identique que le
+ * d'appeler Supabase : chaque message est facturé, et cela évite d'envoyer un
+ * code à quelqu'un qui n'a rien à faire ici. Le retour reste identique que le
  * numéro existe ou non, pour ne pas permettre d'énumérer les numéros.
  */
 export async function requestAdminOtpAction(
@@ -82,56 +234,28 @@ export async function requestAdminOtpAction(
   // Réponse constante quel que soit le résultat de la recherche.
   const success: OtpRequestState = { sent: true, phone };
 
-  const admin = createSupabaseAdmin();
-  const { data: userId, error: lookupError } = await admin.rpc(
-    "get_user_id_by_phone",
-    { p_phone: phone },
-  );
-  // Une panne de la recherche (fonction absente, base injoignable) ne doit pas
-  // être confondue avec « numéro inconnu » : sans ça l'UI annoncerait un envoi
-  // qui n'a jamais eu lieu.
-  if (lookupError) {
-    console.error("[admin-login] get_user_id_by_phone", {
-      error: lookupError.message,
-    });
-    return { error: "Service indisponible. Réessayez dans quelques instants." };
-  }
-  if (!userId) return success;
+  const member = await findTenantMemberByPhone(phone, tenant.id);
+  if ("error" in member) return { error: member.error };
+  if (!member.userId) return success;
 
-  const denied = await checkTenantMemberAccess(userId as string, tenant.id);
-  if (denied) return success;
-
-  // Le subdomain sert au branding du SMS côté hook (/api/auth/send-sms).
-  const supabase = await createSupabaseServer();
-  const { error } = await supabase.auth.signInWithOtp({
-    phone,
-    options: {
-      shouldCreateUser: false,
-      data: { tenant_subdomain: subdomain },
-    },
-  });
-  if (error) {
-    console.error("[admin-login] signInWithOtp", { error: error.message });
-    // Rate limit Supabase : le signaler, sinon rester générique.
-    if (error.status === 429) {
-      return { error: "Trop de demandes. Réessayez dans quelques instants." };
-    }
-  }
+  // Rate limit Supabase : le signaler, sinon rester générique.
+  const sent = await sendLoginCode(phone, subdomain);
+  if (sent === "rate_limited") return { error: TOO_MANY_REQUESTS };
 
   return success;
 }
 
-/** Étape 2 du login par SMS : vérification du code. */
-export async function verifyAdminOtpAction(
-  _prev: LoginState | undefined,
+/** Vérifie le code et ouvre la session d'un membre de l'espace. */
+async function verifyMemberCode(
   formData: FormData,
+  redirectTo: string,
 ): Promise<LoginState> {
   const subdomain = String(formData.get("subdomain") ?? "").trim();
   const phone = normalizePhone(String(formData.get("phone") ?? ""));
   const token = String(formData.get("code") ?? "").trim();
   const rememberMe = formData.get("remember") === "on";
 
-  if (!subdomain || !phone || !token) {
+  if (!subdomain || !phone || !/^\d{6}$/.test(token)) {
     return { error: "Code invalide" };
   }
 
@@ -158,7 +282,26 @@ export async function verifyAdminOtpAction(
     return denied;
   }
 
-  return { redirectTo: "/admin" };
+  return { redirectTo };
+}
+
+/** Connexion par code, étape 2 : vérification puis accès à l'espace. */
+export async function verifyAdminOtpAction(
+  _prev: LoginState | undefined,
+  formData: FormData,
+): Promise<LoginState> {
+  return verifyMemberCode(formData, "/admin");
+}
+
+/**
+ * Première connexion par numéro (compte sans mot de passe) : la vérification
+ * ouvre la session, puis mène à la création du mot de passe.
+ */
+export async function verifyAdminPasswordCreationOtpAction(
+  _prev: LoginState | undefined,
+  formData: FormData,
+): Promise<LoginState> {
+  return verifyMemberCode(formData, CREATE_PASSWORD_PATH);
 }
 
 export type LogoutState = { redirectTo?: string };

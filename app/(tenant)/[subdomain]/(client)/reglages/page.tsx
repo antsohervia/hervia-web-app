@@ -4,6 +4,11 @@ import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PasswordForm } from "./_components/password-form";
 import { GoogleLink } from "./_components/google-link";
+import { PhoneVerificationCard } from "@/components/auth/phone-verification-card";
+import {
+  requestPhoneVerificationAction,
+  confirmPhoneVerificationAction,
+} from "./_actions";
 
 export default async function ClientSettingsPage({
   params,
@@ -18,6 +23,10 @@ export default async function ClientSettingsPage({
   const identities = data?.user?.identities ?? [];
   const hasGoogle = identities.some((i) => i.provider === "google");
   const hasPassword = identities.some((i) => i.provider === "email");
+  // Numéro vérifié (auth.users.phone) : c'est lui qui autorise la connexion
+  // par code, contrairement à `clients.phone` qui sert aux notifications.
+  const rawPhone = data?.user?.phone;
+  const verifiedPhone = rawPhone ? `+${rawPhone.replace(/^\+/, "")}` : null;
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-2xl mx-auto space-y-8">
@@ -50,11 +59,24 @@ export default async function ClientSettingsPage({
         <div>
           <h2 className="text-lg font-semibold">Sécurité</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Changez votre mot de passe ou liez un compte social.
+            Vérifiez votre numéro, changez votre mot de passe ou liez un
+            compte social.
           </p>
         </div>
 
         <div className="space-y-3">
+          <h3 className="text-sm font-medium">
+            Connexion par code (WhatsApp ou SMS)
+          </h3>
+          <PhoneVerificationCard
+            subdomain={subdomain}
+            currentPhone={verifiedPhone}
+            requestAction={requestPhoneVerificationAction}
+            confirmAction={confirmPhoneVerificationAction}
+          />
+        </div>
+
+        <div className="space-y-3 border-t pt-6">
           <h3 className="text-sm font-medium">Mot de passe</h3>
           {hasPassword ? (
             <PasswordForm subdomain={subdomain} />

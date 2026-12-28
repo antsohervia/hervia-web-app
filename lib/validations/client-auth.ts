@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { PhoneSchema } from "@/lib/validations/phone";
-import { normalizePhone } from "@/lib/sms/phone";
+import { PasswordLoginSchema } from "@/lib/validations/login-identifier";
 
 const passwordRule = z
   .string()
@@ -10,39 +10,14 @@ const passwordRule = z
   .regex(/[A-Za-z]/, "Au moins une lettre");
 
 /**
- * Login client : un champ unique « email ou téléphone ».
+ * Login client par mot de passe : un champ unique « email ou téléphone ».
  *
- * Le mot de passe est le seul facteur, quelle que soit la forme de
- * l'identifiant — l'OTP SMS ne sert qu'à confirmer un numéro à l'inscription
- * et à réinitialiser un mot de passe oublié. La détection est faite ici pour
- * que l'action serveur reçoive une valeur déjà canonique : un email trimmé,
- * ou un numéro E.164.
+ * (L'autre voie de login est le code reçu par WhatsApp ou SMS, cf.
+ * `clientOtpVerifyAction`.) La détection, partagée avec le login admin, est
+ * faite par le schéma pour que l'action serveur reçoive une valeur déjà
+ * canonique : un email trimmé, ou un numéro E.164.
  */
-export const ClientLoginSchema = z
-  .object({
-    identifier: z.string().trim().min(1, "Identifiant requis"),
-    password: z.string().min(1, "Mot de passe requis"),
-  })
-  .transform((d, ctx) => {
-    // L'arobase tranche en premier : un email ne peut pas être un numéro.
-    if (d.identifier.includes("@")) {
-      const email = z.string().email().safeParse(d.identifier);
-      if (email.success) {
-        return {
-          kind: "email" as const,
-          email: email.data,
-          password: d.password,
-        };
-      }
-    } else {
-      const phone = normalizePhone(d.identifier);
-      if (phone) {
-        return { kind: "phone" as const, phone, password: d.password };
-      }
-    }
-    ctx.addIssue({ code: "custom", message: "Identifiant invalide" });
-    return z.NEVER;
-  });
+export const ClientLoginSchema = PasswordLoginSchema;
 
 export type ClientLoginInput = z.infer<typeof ClientLoginSchema>;
 export type ClientLoginState = {

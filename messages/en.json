@@ -597,6 +597,9 @@
     "security": {
       "title": "Security",
       "subtitle": "Manage your password and sign-in methods.",
+      "phone": {
+        "title": "Sign-in with a code (WhatsApp or SMS)"
+      },
       "google": {
         "title": "Google sign-in",
         "linkedDescription": "You can sign in with Google.",

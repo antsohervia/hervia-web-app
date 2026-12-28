@@ -19,7 +19,7 @@ import type {
 
 /**
  * Inscription par numéro de téléphone, en deux étapes :
- * identité + numéro → code reçu par SMS et choix du mot de passe.
+ * identité + numéro → code reçu par WhatsApp ou SMS et choix du mot de passe.
  *
  * Le mot de passe n'est demandé qu'à la seconde étape, une fois la possession
  * du numéro prouvée. Si le numéro appartient déjà à un compte de la
@@ -27,8 +27,8 @@ import type {
  * pour rattacher ce compte à l'espace du transitaire.
  *
  * L'email est facultatif ici : sans lui le client ne reçoit pas les
- * notifications par email et ne peut pas utiliser « mot de passe oublié »,
- * ce que le formulaire indique explicitement.
+ * notifications par email (le mot de passe oublié reste possible par
+ * téléphone), ce que le formulaire indique explicitement.
  */
 export function ClientPhoneSignupForm({
   subdomain,
@@ -79,7 +79,7 @@ export function ClientPhoneSignupForm({
 
         <Alert>
           <AlertDescription>
-            Un code à 6 chiffres a été envoyé au{" "}
+            Un code à 6 chiffres a été envoyé par WhatsApp ou SMS au{" "}
             {formatPhoneDisplay(state.phone!)}.{" "}
             {existing
               ? "Ce numéro est déjà associé à un compte : saisissez le code et le mot de passe de ce compte pour le rattacher à cet espace."
@@ -207,7 +207,6 @@ export function ClientPhoneSignupForm({
         ) : null}
       </div>
 
-
       <div className="space-y-2">
         <Label htmlFor="p-email">Email (facultatif)</Label>
         <Input
@@ -218,8 +217,8 @@ export function ClientPhoneSignupForm({
           className="h-11"
         />
         <p className="text-xs text-muted-foreground">
-          Sans email, vous ne recevrez pas les notifications de suivi et vous ne
-          pourrez pas réinitialiser votre mot de passe vous-même.
+          Sans email, vous ne recevrez pas les notifications de suivi par
+          email.
         </p>
         {state?.errors?.email?.[0] ? (
           <p className="text-xs text-destructive">{state.errors.email[0]}</p>

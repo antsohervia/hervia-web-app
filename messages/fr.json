@@ -597,6 +597,9 @@
     "security": {
       "title": "Sécurité",
       "subtitle": "Gérez votre mot de passe et vos méthodes de connexion.",
+      "phone": {
+        "title": "Connexion par code (WhatsApp ou SMS)"
+      },
       "google": {
         "title": "Connexion avec Google",
         "linkedDescription": "Vous pouvez vous connecter avec Google.",

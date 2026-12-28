@@ -33,7 +33,7 @@ export default async function TenantForgotPasswordPage({ params }: Props) {
         ) : null}
         <h1 className="text-2xl font-semibold">Mot de passe oublié</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Saisissez votre email pour recevoir un lien de réinitialisation.
+          Recevez un code sur votre téléphone, ou un lien par email.
         </p>
       </div>
       <ForgotPasswordForm subdomain={subdomain} />

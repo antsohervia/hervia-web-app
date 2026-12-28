@@ -6,8 +6,13 @@ import { setRememberCookie, clearRememberCookie } from "@/lib/auth/remember-me";
 import { checkTenantClientAccess } from "@/lib/auth/tenant-login";
 import {
   ClientLoginSchema,
+  ClientPhoneConfirmSchema,
   type ClientLoginState,
 } from "@/lib/validations/client-auth";
+import {
+  clientPhoneResetRequestAction,
+  type ClientPhoneResetState,
+} from "../forgot-password/_actions";
 
 /**
  * Message générique : ne distingue ni identifiant inconnu, ni mot de passe
@@ -17,12 +22,11 @@ import {
 const GENERIC_LOGIN_ERROR = "Identifiant ou mot de passe incorrect";
 
 /**
- * Login client : email OU téléphone, avec mot de passe dans les deux cas.
+ * Login client par mot de passe : email OU téléphone.
  *
- * Le SMS ne sert pas à se connecter — uniquement à confirmer un numéro à
- * l'inscription et à réinitialiser un mot de passe oublié. Une seule voie
- * d'authentification, donc une seule garde d'appartenance : impossible que
- * les contrôles divergent entre les deux formes d'identifiant.
+ * L'autre voie est le code à usage unique (WhatsApp ou SMS), cf.
+ * `clientOtpRequestAction` / `clientOtpVerifyAction`. Les deux passent par la
+ * même garde d'appartenance (`checkTenantClientAccess`).
  */
 export async function clientLoginAction(
   _prev: ClientLoginState | undefined,
@@ -64,6 +68,62 @@ export async function clientLoginAction(
     tenant.id,
     tenant.name,
     GENERIC_LOGIN_ERROR,
+  );
+  if (denied) {
+    await supabase.auth.signOut();
+    return denied;
+  }
+
+  return { redirectTo: "/" };
+}
+
+/**
+ * Login par code, étape 1 : envoi du code (WhatsApp, sinon SMS).
+ *
+ * Même règle que la réinitialisation par téléphone : le code ne part qu'à un
+ * client actif de CET espace dont le numéro est vérifié, et la réponse est
+ * constante pour ne pas révéler l'existence du compte.
+ */
+export async function clientOtpRequestAction(
+  prev: ClientPhoneResetState | undefined,
+  formData: FormData,
+): Promise<ClientPhoneResetState> {
+  return clientPhoneResetRequestAction(prev, formData);
+}
+
+/** Login par code, étape 2 : vérification du code et ouverture de session. */
+export async function clientOtpVerifyAction(
+  _prev: ClientLoginState | undefined,
+  formData: FormData,
+): Promise<ClientLoginState> {
+  const subdomain = String(formData.get("subdomain") ?? "").trim();
+  const rememberMe = formData.get("remember") === "on";
+  const parsed = ClientPhoneConfirmSchema.safeParse({
+    phone: formData.get("phone"),
+    code: formData.get("code"),
+  });
+  if (!parsed.success) return { error: "Code invalide" };
+
+  const tenant = await getTenantBySubdomain(subdomain);
+  if (!tenant || tenant.status !== "active") {
+    return { error: "Espace indisponible" };
+  }
+
+  await setRememberCookie(rememberMe);
+
+  const supabase = await createSupabaseServer();
+  const { data, error } = await supabase.auth.verifyOtp({
+    phone: parsed.data.phone,
+    token: parsed.data.code,
+    type: "sms",
+  });
+  if (error || !data.user) return { error: "Code invalide ou expiré" };
+
+  const denied = await checkTenantClientAccess(
+    data.user.id,
+    tenant.id,
+    tenant.name,
+    "Code invalide ou expiré",
   );
   if (denied) {
     await supabase.auth.signOut();

@@ -4,6 +4,7 @@ import { createSupabaseServer } from "@/lib/supabase/server";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { getTenantBySubdomain } from "@/lib/tenants/repo";
 import { touchClientLastLogin } from "@/lib/clients/repo";
+import { isTeamAccount } from "@/lib/auth/account-kind";
 import {
   ClientSignupSchema,
   ClientPhoneSignupSchema,
@@ -12,6 +13,13 @@ import {
   type ClientPhoneSignupState,
   type ClientPhoneActivateState,
 } from "@/lib/validations/client-auth";
+
+/**
+ * Email ou numéro déjà pris par un compte d'équipe (admin ou membre d'un
+ * espace) : il ne peut pas servir de compte client.
+ */
+const TEAM_ACCOUNT_ERROR =
+  "Cet identifiant est utilisé par un compte d'administration. Utilisez un autre email ou numéro pour votre compte client.";
 
 /**
  * Auto-inscription par email : le compte est ouvert et connecté tout de suite,
@@ -23,7 +31,9 @@ import {
  *
  * Si l'email est déjà connu de la plateforme (client d'un autre transitaire),
  * on ne crée pas de second compte : le mot de passe saisi doit être celui du
- * compte existant, qui est alors rattaché à cet espace.
+ * compte existant, qui est alors rattaché à cet espace. Un compte d'équipe
+ * (membre de n'importe quel espace) n'est jamais rattaché comme client :
+ * client et équipe sont des entités indépendantes (`lib/auth/account-kind.ts`).
  */
 export async function clientSignupAction(
   _prev: ClientSignupState | undefined,
@@ -137,21 +147,10 @@ export async function clientSignupAction(
       };
     }
 
-    const { data: member } = await admin
-      .from("tenant_members")
-      .select("user_id")
-      .eq("tenant_id", tenant.id)
-      .eq("user_id", existingUserId as string)
-      .maybeSingle();
-    if (member) {
+    // Vérifié après le mot de passe : un inconnu n'apprend rien sur le compte.
+    if (await isTeamAccount(existingUserId as string)) {
       await supabase.auth.signOut();
-      return {
-        errors: {
-          _form: [
-            "Ce compte appartient à l'équipe de l'espace. Connectez-vous via /admin/login.",
-          ],
-        },
-      };
+      return { errors: { _form: [TEAM_ACCOUNT_ERROR] } };
     }
     userId = existingUserId as string;
   } else {
@@ -431,6 +430,15 @@ export async function clientPhoneActivateAction(
 
   const admin = createSupabaseAdmin();
   const userId = verified.user.id;
+
+  // Compte d'équipe : jamais rattaché comme client (cf. inscription email).
+  // Contrôlé ici pour les deux branches, le drapeau `existing` venant du
+  // formulaire ; le numéro vient d'être prouvé, le message ne révèle rien à un
+  // tiers.
+  if (await isTeamAccount(userId)) {
+    await supabase.auth.signOut();
+    return { errors: { _form: [TEAM_ACCOUNT_ERROR] } };
+  }
 
   if (isExisting) {
     // Le numéro est prouvé, reste à prouver que le compte est bien le sien.

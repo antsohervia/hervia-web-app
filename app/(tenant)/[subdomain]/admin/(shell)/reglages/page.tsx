@@ -6,6 +6,11 @@ import { ProfileForm } from "./_components/profile-form";
 import { PasswordForm } from "./_components/password-form";
 import { GoogleLink } from "./_components/google-link";
 import { CurrencyForm } from "./_components/currency-form";
+import { PhoneVerificationCard } from "@/components/auth/phone-verification-card";
+import {
+  requestPhoneVerificationAction,
+  confirmPhoneVerificationAction,
+} from "./_actions";
 
 export default async function SettingsPage({
   params,
@@ -18,12 +23,17 @@ export default async function SettingsPage({
 
   let hasGoogle = false;
   let hasPassword = false;
+  // Numéro vérifié (auth.users.phone) : distinct du champ décoratif du profil,
+  // c'est lui qui autorise la connexion par code.
+  let verifiedPhone: string | null = null;
   if (!session.impersonating) {
     const admin = createSupabaseAdmin();
     const { data } = await admin.auth.admin.getUserById(session.userId);
     const identities = data?.user?.identities ?? [];
     hasGoogle = identities.some((i) => i.provider === "google");
     hasPassword = identities.some((i) => i.provider === "email");
+    const rawPhone = data?.user?.phone;
+    verifiedPhone = rawPhone ? `+${rawPhone.replace(/^\+/, "")}` : null;
   }
 
   return (
@@ -66,6 +76,22 @@ export default async function SettingsPage({
         </div>
 
         <div className="space-y-3">
+          <h3 className="text-sm font-medium">{t("security.phone.title")}</h3>
+          {session.impersonating ? (
+            <Alert>
+              <AlertDescription>{t("readOnlyNotice")}</AlertDescription>
+            </Alert>
+          ) : (
+            <PhoneVerificationCard
+              subdomain={subdomain}
+              currentPhone={verifiedPhone}
+              requestAction={requestPhoneVerificationAction}
+              confirmAction={confirmPhoneVerificationAction}
+            />
+          )}
+        </div>
+
+        <div className="space-y-3 border-t pt-6">
           <h3 className="text-sm font-medium">{t("security.google.title")}</h3>
           <GoogleLink linked={hasGoogle} disabled={session.impersonating} />
         </div>

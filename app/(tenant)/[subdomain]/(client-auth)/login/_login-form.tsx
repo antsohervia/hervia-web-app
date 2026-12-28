@@ -7,7 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { clientLoginAction } from "./_actions";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { PhoneOtpForm } from "@/components/auth/phone-otp-form";
+import {
+  clientLoginAction,
+  clientOtpRequestAction,
+  clientOtpVerifyAction,
+} from "./_actions";
 import type { ClientLoginState } from "@/lib/validations/client-auth";
 import { createSupabaseBrowser } from "@/lib/supabase/client";
 
@@ -85,64 +91,88 @@ export function ClientLoginForm({
         </div>
       </div>
 
-      <form action={action} className="space-y-4">
-        <input type="hidden" name="subdomain" value={subdomain} />
-        {state?.error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{state.error}</AlertDescription>
-          </Alert>
-        ) : null}
+      {/* Une erreur de retour (OAuth, lien expiré) s'affiche dans l'onglet
+          mot de passe : on l'ouvre d'office pour qu'elle soit visible. */}
+      <Tabs defaultValue={initialError ? "password" : "code"}>
+        <TabsList className="w-full group-data-[orientation=horizontal]/tabs:h-11">
+          <TabsTrigger value="code">Recevoir un code</TabsTrigger>
+          <TabsTrigger value="password">Mot de passe</TabsTrigger>
+        </TabsList>
 
-        {/* Le champ garde le nom `identifier` : l'action accepte aussi un
-            numéro, réservé à la future connexion par téléphone. */}
-        <div className="space-y-2">
-          <Label htmlFor="identifier">Email</Label>
-          <Input
-            id="identifier"
-            name="identifier"
-            type="email"
-            autoComplete="email"
-            placeholder="vous@exemple.mg"
-            className="h-11"
-            required
+        <TabsContent value="code" className="space-y-3 pt-4">
+          <PhoneOtpForm
+            subdomain={subdomain}
+            requestAction={clientOtpRequestAction}
+            verifyAction={clientOtpVerifyAction}
           />
-        </div>
+          <p className="text-xs text-muted-foreground">
+            La connexion par code fonctionne avec le numéro confirmé à
+            l&apos;inscription ou depuis vos réglages.
+          </p>
+        </TabsContent>
 
-        <div className="space-y-2">
-          <Label htmlFor="password">Mot de passe</Label>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            className="h-11"
-            required
-          />
-        </div>
+        <TabsContent value="password" className="pt-4">
+          <form action={action} className="space-y-4">
+            <input type="hidden" name="subdomain" value={subdomain} />
+            {state?.error ? (
+              <Alert variant="destructive">
+                <AlertDescription>{state.error}</AlertDescription>
+              </Alert>
+            ) : null}
 
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Checkbox id="remember" name="remember" />
-            <Label htmlFor="remember" className="text-sm font-normal">
-              Se souvenir de moi
-            </Label>
-          </div>
-          <Link
-            href="/forgot-password"
-            className="text-sm text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
-          >
-            Mot de passe oublié ?
-          </Link>
-        </div>
+            {/* `autoComplete="username"` et non `email` : le champ accepte les
+                deux formes, et c'est la valeur attendue par les gestionnaires de
+                mots de passe pour un identifiant mixte. */}
+            <div className="space-y-2">
+              <Label htmlFor="identifier">Email ou téléphone</Label>
+              <Input
+                id="identifier"
+                name="identifier"
+                type="text"
+                autoComplete="username"
+                placeholder="vous@exemple.mg ou 034 00 000 00"
+                className="h-11"
+                required
+              />
+            </div>
 
-        <Button
-          type="submit"
-          disabled={pending || oauthPending}
-          className="h-11 w-full"
-        >
-          {pending ? "Connexion…" : "Se connecter"}
-        </Button>
-      </form>
+            <div className="space-y-2">
+              <Label htmlFor="password">Mot de passe</Label>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                className="h-11"
+                required
+              />
+            </div>
+
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Checkbox id="remember" name="remember" />
+                <Label htmlFor="remember" className="text-sm font-normal">
+                  Se souvenir de moi
+                </Label>
+              </div>
+              <Link
+                href="/forgot-password"
+                className="text-sm text-muted-foreground hover:text-foreground underline-offset-4 hover:underline"
+              >
+                Mot de passe oublié ?
+              </Link>
+            </div>
+
+            <Button
+              type="submit"
+              disabled={pending || oauthPending}
+              className="h-11 w-full"
+            >
+              {pending ? "Connexion…" : "Se connecter"}
+            </Button>
+          </form>
+        </TabsContent>
+      </Tabs>
 
       <p className="text-center text-sm text-muted-foreground">
         Pas encore de compte ?{" "}

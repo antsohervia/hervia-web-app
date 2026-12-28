@@ -8,7 +8,17 @@ import { Label } from "@/components/ui/label";
 import type { ResetPasswordState } from "@/lib/validations/auth";
 import { resetPasswordAction } from "./_actions";
 
-export function ResetPasswordForm({ subdomain }: { subdomain: string }) {
+export function ResetPasswordForm({
+  subdomain,
+  mode = "reset",
+}: {
+  subdomain: string;
+  /**
+   * `create` : premier mot de passe d'un membre entré par code. Il peut s'en
+   * passer et continuer à se connecter par code.
+   */
+  mode?: "reset" | "create";
+}) {
   const [state, action, pending] = useActionState<
     ResetPasswordState,
     FormData
@@ -42,6 +52,7 @@ export function ResetPasswordForm({ subdomain }: { subdomain: string }) {
           name="password"
           type="password"
           autoComplete="new-password"
+          className="h-11"
           required
           minLength={10}
         />
@@ -62,6 +73,7 @@ export function ResetPasswordForm({ subdomain }: { subdomain: string }) {
           name="confirm"
           type="password"
           autoComplete="new-password"
+          className="h-11"
           required
           minLength={10}
         />
@@ -72,9 +84,28 @@ export function ResetPasswordForm({ subdomain }: { subdomain: string }) {
         ) : null}
       </div>
 
-      <Button type="submit" disabled={pending} className="w-full">
-        {pending ? "Enregistrement…" : "Définir le nouveau mot de passe"}
+      <Button type="submit" disabled={pending} className="h-11 w-full">
+        {pending
+          ? "Enregistrement…"
+          : mode === "create"
+            ? "Créer mon mot de passe"
+            : "Définir le nouveau mot de passe"}
       </Button>
+
+      {mode === "create" ? (
+        // La session est déjà ouverte : hard-navigation, comme après la
+        // soumission, pour respecter le rewrite de subdomain du proxy.
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-11 w-full text-sm text-muted-foreground"
+          onClick={() => {
+            window.location.href = "/admin";
+          }}
+        >
+          Plus tard — je me connecterai par code
+        </Button>
+      ) : null}
     </form>
   );
 }

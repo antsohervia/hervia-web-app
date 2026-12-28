@@ -1,12 +1,14 @@
 import "server-only";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import type { TenantMemberRole } from "@/lib/auth/tenant-dal";
+import { formatPhoneDisplay } from "@/lib/sms/phone";
 
 export type TenantMemberStatus = "active" | "pending";
 
 export type TenantMemberAccount = {
   id: string;
   userId: string;
+  /** Email, ou numéro formaté pour un compte créé par téléphone. */
   email: string;
   role: TenantMemberRole;
   status: TenantMemberStatus;
@@ -23,6 +25,8 @@ async function listAllAuthUsers(): Promise<
     {
       email: string | null;
       emailConfirmedAt: string | null;
+      phone: string | null;
+      phoneConfirmedAt: string | null;
       lastSignInAt: string | null;
     }
   >
@@ -33,6 +37,8 @@ async function listAllAuthUsers(): Promise<
     {
       email: string | null;
       emailConfirmedAt: string | null;
+      phone: string | null;
+      phoneConfirmedAt: string | null;
       lastSignInAt: string | null;
     }
   >();
@@ -48,6 +54,8 @@ async function listAllAuthUsers(): Promise<
       map.set(u.id, {
         email: u.email ?? null,
         emailConfirmedAt: u.email_confirmed_at ?? null,
+        phone: u.phone ? `+${u.phone.replace(/^\+/, "")}` : null,
+        phoneConfirmedAt: u.phone_confirmed_at ?? null,
         lastSignInAt: u.last_sign_in_at ?? null,
       });
     }
@@ -77,9 +85,14 @@ export async function listTenantMembers(
     out.push({
       id: row.id as string,
       userId: row.user_id as string,
-      email: u?.email ?? "—",
+      email: u?.email ?? (u?.phone ? formatPhoneDisplay(u.phone) : "—"),
       role: row.role as TenantMemberRole,
-      status: u?.emailConfirmedAt ? "active" : "pending",
+      // Un compte créé par téléphone (sans email) est utilisable dès sa
+      // création, par code : il n'a pas d'invitation à accepter ni à renvoyer.
+      status:
+        u?.emailConfirmedAt || (!u?.email && u?.phoneConfirmedAt)
+          ? "active"
+          : "pending",
       invitedAt: row.created_at as string,
       lastSignInAt: u?.lastSignInAt ?? null,
       isSelf: (row.user_id as string) === currentUserId,

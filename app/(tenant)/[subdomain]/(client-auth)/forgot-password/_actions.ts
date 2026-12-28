@@ -64,11 +64,11 @@ export type ClientPhoneResetState = {
 };
 
 /**
- * Réinitialisation par SMS (étape 1) — indispensable pour les clients inscrits
- * par téléphone sans email, qui n'ont autrement aucun moyen de récupérer leur
- * compte.
+ * Envoi d'un code par téléphone (WhatsApp, sinon SMS) — étape 1 de la
+ * réinitialisation, indispensable pour les clients inscrits par téléphone sans
+ * email. Réutilisé tel quel par le login par code (`clientOtpRequestAction`).
  *
- * Le code n'est envoyé qu'à un client actif de CET espace (chaque SMS est
+ * Le code n'est envoyé qu'à un client actif de CET espace (chaque message est
  * facturé), et la réponse est constante pour ne pas révéler l'existence du
  * compte.
  */
@@ -132,7 +132,7 @@ export async function clientPhoneResetRequestAction(
 }
 
 /**
- * Réinitialisation par SMS (étape 2) : la vérification du code ouvre une
+ * Réinitialisation par téléphone (étape 2) : la vérification du code ouvre une
  * session, ce qui permet à `/reset-password` (qui exige simplement un
  * utilisateur authentifié) de définir le nouveau mot de passe.
  */
